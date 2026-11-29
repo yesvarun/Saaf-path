@@ -269,6 +269,7 @@ const DEF = {fs:19,font:'literata',lh:1.62,mw:36,pad:20,align:'left',para:'space
 const CDEF = {keys:'',model:'gemini-3.8-flash',custom:'',par:3,vl:'Hindi'};
 const ld = (k, d) => { try { return {...d, ...JSON.parse(localStorage.getItem(k) || '{}')}; } catch { return {...d}; } };
 let S = ld('samp.read', DEF), C = ld('samp.conf', CDEF);
+if (!C.keys) { try { const pk = JSON.parse(localStorage.getItem('patrika.conf') || '{}').keys; if (pk) { C.keys = pk; localStorage.setItem('samp.conf', JSON.stringify(C)); } } catch {} } // reuse Patrika's Gemini keys (same site)
 const save = () => { try { localStorage.setItem('samp.read', JSON.stringify(S)); localStorage.setItem('samp.conf', JSON.stringify(C)); } catch {} };
 const THEMES = {white:['#ffffff','#141414'],paper:['#f6f3ec','#1f1d1a'],sepia:['#f2e6cc','#4a3826'],mint:['#e4f0e6','#1d2b22'],gray:['#e2e2df','#1b1b1b'],dusk:['#2a2c33','#dddad2'],dark:['#141414','#d8d4cc'],black:['#000000','#b9b9b9'],amber:['#0a0a0a','#d6a256']};
 const FONTS = {
