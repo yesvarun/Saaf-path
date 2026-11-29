@@ -240,9 +240,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
   <label class="fld" id="cCustomW"><span>Custom model id</span><input id="cCustom" placeholder="e.g. gemini-3.9-flash" autocomplete="off"></label>
   <div class="row"><label for="cPar">Parallel requests</label><input type="range" id="cPar" min="1" max="8" step="1"><output id="cParO"></output></div>
   <div class="row"><label for="cVl">Word meanings in</label><select id="cVl" style="flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px"><option value="Hindi">Hindi</option><option value="Punjabi (Gurmukhi)">Punjabi</option><option value="">English only</option></select></div>
-  <p class="meta" id="cTest" aria-live="polite"></p>
+  <p id="cTest" aria-live="polite" style="font-size:15px;margin:10px 0;min-height:1.4em"></p>
   <p class="note" id="cStore"></p>
-  <div class="acts"><button class="btn" id="cTestB">Test key</button><button class="btn pri" id="cDone">Done</button></div></section>
+  <div class="acts"><button class="btn" id="cTestB">Test key</button><button class="btn pri" id="cDone">Done</button></div>
+  <details style="margin-top:14px"><summary class="meta" style="min-height:40px;display:flex;align-items:center">Request log (for troubleshooting)</summary>
+    <pre id="cLog" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;background:var(--card);padding:10px;border-radius:10px;max-height:40vh;overflow:auto;margin:6px 0"></pre>
+    <button class="btn sm" id="cCopy">Copy log</button></details></section>
 
 <section class="sheet" id="shImp" aria-label="Add PDF"><div class="grab"></div><h2><span>Add editorials PDF</span></h2>
   <label class="fld"><span>Title</span><input id="iTitle" autocomplete="off"></label>
@@ -420,6 +423,10 @@ function refText(pg, boxes){
 
 /* ---------------- Gemini ---------------- */
 let kIdx = 0; const cool = new Map(), dead = new Set();
+const LOG = [];
+function logReq(t){ const d = new Date(); LOG.push(`${d.toTimeString().slice(0, 8)}  ${t}`); if (LOG.length > 60) LOG.shift(); const el = document.getElementById('cLog'); if (el && openSheet?.id === 'shApp') { el.textContent = LOG.slice().reverse().join('\n'); } }
+addEventListener('error', e => { logReq('APP ERROR: ' + (e.message || e)); toast('App error: ' + (e.message || e), 6000); });
+addEventListener('unhandledrejection', e => { const m = e.reason?.message || e.reason; if (isAbort(e.reason)) return; logReq('APP ERROR: ' + m); toast('App error: ' + m, 6000); });
 function keys(){ return C.keys.split(/[\s,;]+/).map(s => s.trim()).filter(s => s.length > 20); }
 function model(){ return C.model === 'custom' ? (C.custom.trim() || 'gemini-3.8-flash') : C.model; }
 function parseJSON(t){ t = t.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, ''); try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('Gemini sent back unreadable output'); } }
@@ -429,16 +436,17 @@ const gErr = (msg, code, fatal = true) => Object.assign(new Error(msg), {fatal, 
 async function gemini(parts, maxOut, level = 'low', mdl = model(), opt = {}){
   const ks = keys(); if (!ks.length) throw gErr('Add your Gemini API key in settings (gear icon)', 'nokey');
   const {signal, onWait = () => {}, timeout = 150000, tries = 8} = opt;
-  let last, think = /^gemini-[34]/.test(mdl) && !/lite/.test(mdl);
+  let last, busy = 0, think = /^gemini-[34]/.test(mdl) && !/lite/.test(mdl);
   for (let at = 0; at < tries; at++) {
     if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
     const live = ks.filter(k => !dead.has(k + '|' + mdl));
     if (!live.length) throw gErr(`Your key${ks.length > 1 ? 's have' : ' has'} no quota left for ${mdl}. ${last ? 'Google says: ' + last.message : ''}`, 'quota');
     let key = null; for (let j = 0; j < live.length; j++) { const k = live[(kIdx + j) % live.length]; if ((cool.get(k) || 0) <= Date.now()) { key = k; kIdx = (kIdx + j + 1) % live.length; break; } }
-    if (!key) { const w = Math.max(1000, Math.min(...live.map(k => cool.get(k) || 0)) - Date.now()); onWait(`Gemini rate limit reached, waiting ${Math.ceil(w / 1000)} s…`); await sleep(w, signal); at--; continue; }
+    if (!key) { const w = Math.max(1000, Math.min(...live.map(k => cool.get(k) || 0)) - Date.now()); onWait(`Gemini says: "${last?.message || 'rate limit reached'}" — waiting ${Math.ceil(w / 1000)} s and trying again…`); await sleep(w, signal); at--; continue; }
     const ac = new AbortController(); const onAbort = () => ac.abort(); signal?.addEventListener('abort', onAbort, {once:true});
     let timedOut = false; const to = setTimeout(() => { timedOut = true; ac.abort(); }, timeout);
-    let r, j;
+    let r, j; const t0 = Date.now(), kn = ks.indexOf(key) + 1;
+    logReq(`→ ${mdl} (key ${kn}) sending…`);
     try {
       r = await fetch(API + encodeURIComponent(mdl) + ':generateContent?key=' + encodeURIComponent(key), {method:'POST', headers:{'content-type':'application/json'}, signal:ac.signal,
         body:JSON.stringify({contents:[{role:'user', parts}], generationConfig:{responseMimeType:'application/json', maxOutputTokens:maxOut, ...(think ? {thinkingConfig:{thinkingLevel:level}} : {})}})});
@@ -446,18 +454,24 @@ async function gemini(parts, maxOut, level = 'low', mdl = model(), opt = {}){
     } catch (e) {
       clearTimeout(to); signal?.removeEventListener('abort', onAbort);
       if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+      logReq(`✗ ${mdl} (key ${kn}) ${timedOut ? 'no answer after ' + timeout / 1000 + ' s' : 'network error: ' + (e.message || e)}`);
       last = new Error(timedOut ? `Gemini did not answer within ${timeout / 1000} s` : "Can't reach Gemini — check your internet connection");
       onWait(last.message + ', trying again…'); await sleep(2000 * (at + 1), signal); continue;
     }
     clearTimeout(to); signal?.removeEventListener('abort', onAbort);
     const msg = shortMsg(j.error?.message || ('HTTP ' + r.status));
+    logReq(`${r.ok ? '✓' : '✗'} ${mdl} (key ${kn}) HTTP ${r.status} in ${((Date.now() - t0) / 1000).toFixed(1)} s${r.ok ? '' : ' — ' + msg}`);
     if (r.status === 429) {
       last = new Error(msg);
       if (/limit:\s*0\b|per ?day|PerDay|billing|not available|free tier/i.test(msg)) { dead.add(key + '|' + mdl); continue; }
       const rd = (j.error?.details || []).map(d => d.retryDelay).find(Boolean); const secs = rd ? Math.ceil(parseFloat(rd)) : 20 * (at + 1);
       cool.set(key, Date.now() + Math.min(120, secs) * 1000); continue;
     }
-    if (r.status >= 500) { last = new Error('Gemini server error: ' + msg); onWait('Gemini is busy, trying again…'); cool.set(key, Date.now() + 4000); continue; }
+    if (r.status >= 500) {
+      last = new Error('Gemini server error: ' + msg);
+      if (++busy >= 2 && (r.status === 503 || /demand|overload|unavailable/i.test(msg))) throw Object.assign(gErr(`${mdl} is overloaded at Google right now`, 'busy', false), {usedModel:mdl});
+      onWait(`${mdl} is busy at Google, trying again…`); await sleep(3000, signal); at--; continue;
+    }
     if (!r.ok && think && r.status === 400 && /think/i.test(msg)) { think = false; at--; continue; }
     if (r.status === 404 || (r.status === 400 && /model|not found|not supported/i.test(msg) && !/api key/i.test(msg))) throw gErr(`Model ${mdl} is not available: ${msg}`, 'model');
     if (r.status === 400 && /api key/i.test(msg)) { dead.add(key + '|' + mdl); last = new Error('A key is not valid: ' + msg); if (ks.every(k => dead.has(k + '|' + mdl))) throw gErr('Your Gemini key is not valid. ' + msg, 'badkey'); continue; }
@@ -471,14 +485,15 @@ async function gemini(parts, maxOut, level = 'low', mdl = model(), opt = {}){
   throw last || new Error('Gemini failed');
 }
 // Finds a model this key can actually use, starting with the chosen one.
-const CHAIN = ['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash'];
-async function pickModel(signal, onWait){
-  const want = model(); const list = [want, ...CHAIN.filter(m => m !== want)]; let firstErr = null;
+const CHAIN = ['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
+async function pickModel(signal, onWait, skip = new Set()){
+  const want = model(); const list = [want, ...CHAIN.filter(m => m !== want)].filter(m => !skip.has(m)); let firstErr = null;
   for (const m of list) {
+    onWait?.(`Checking ${m}…`);
     try { await gemini([{text:'Reply with exactly this JSON: {"ok":true}'}], 2048, 'low', m, {signal, onWait, timeout:30000, tries:2}); return m; }
-    catch (e) { if (isAbort(e)) throw e; firstErr ||= e; if (!['model','quota'].includes(e.code)) throw e; }
+    catch (e) { if (isAbort(e)) throw e; firstErr ||= e; if (!['model','quota','busy'].includes(e.code)) throw e; }
   }
-  throw firstErr;
+  throw firstErr || new Error('No Gemini model is available right now — try again in a few minutes');
 }
 
 const P_LAYOUT = `You are the layout reader for a scanned or digital NEWSPAPER page (usually an editorial / opinion page). Map every piece of reading text on it.
@@ -583,9 +598,12 @@ async function runJob(ctl){
   await wake();
   setStatus(id, 'Checking your Gemini key and model…');
   const onWait = t => !ctl.stop && setStatus(id, t);
-  const mdl = await pickModel(sig, onWait); if (ctl.stop) return;
-  if (mdl !== model()) toast(`${model()} isn't available on your key, so ${mdl} is being used`, 6000);
+  const busyM = new Set(); let switching = null;
+  let mdl = await pickModel(sig, onWait); if (ctl.stop) return;
+  if (mdl !== model()) toast(`${model()} isn't available right now, so ${mdl} is being used`, 6000);
   iss.model = mdl;
+  const switchModel = from => { if (from !== mdl) return Promise.resolve(); busyM.add(from);
+    return switching ||= pickModel(sig, onWait, busyM).then(m => { mdl = m; iss.model = m; toast(`${from} is overloaded, switched to ${m}`, 6000); }).finally(() => { switching = null; }); };
   setStatus(id, 'Opening the PDF…');
   const pdf = await openPdf(pb.blob); const getPg = pageGetter(pdf);
   const pick = () => { if (!tasks.length) return null; let b = 0; for (let k = 1; k < tasks.length; k++) if (tasks[k].n < tasks[b].n || (tasks[k].n === tasks[b].n && tasks[k].i < tasks[b].i)) b = k; return tasks.splice(b, 1)[0]; };
@@ -608,6 +626,7 @@ async function runJob(ctl){
         }
       } catch (e) {
         if (ctl.stop || isAbort(e)) break;
+        if (e.code === 'busy') { tasks.push(t); try { await switchModel(e.usedModel); } catch (e2) { if (isAbort(e2)) break; fatal = e2; } continue; }
         if (e.fatal) { fatal = e; tasks.push(t); }
         else { console.warn(t, e); const msg = String(e.message || e);
           if (t.i < 0) { const rec = {k:pk(id, t.n), n:t.n, paper:'', date:'', arts:[], err:msg}; pages.set(t.n, rec); await DBX.put('pages', rec); }
@@ -737,7 +756,7 @@ drop.addEventListener('drop', e => startImport(e.dataTransfer.files[0]));
 /* ---------------- settings sheet ---------------- */
 function openApp(){
   $('#cKeys').value = C.keys; $('#cModel').value = C.model; $('#cCustom').value = C.custom; $('#cPar').value = C.par; $('#cParO').textContent = C.par; $('#cVl').value = C.vl; $('#cCustomW').hidden = C.model !== 'custom';
-  sheet('#shApp'); $('#cStore').textContent = ''; $('#cTest').textContent = '';
+  sheet('#shApp'); $('#cStore').textContent = ''; $('#cTest').textContent = ''; $('#cLog').textContent = LOG.slice().reverse().join('\n') || '(no requests yet)';
   navigator.storage?.estimate?.().then(e => { $('#cStore').textContent = `Storage used on this device: ${(e.usage / 1048576).toFixed(0)} MB of ${(e.quota / 1073741824).toFixed(1)} GB available.`; }).catch(() => {});
 }
 $('#bApp').onclick = openApp;
@@ -747,13 +766,18 @@ $('#cCustom').oninput = e => { C.custom = e.target.value; save(); };
 $('#cPar').oninput = e => { C.par = +e.target.value; $('#cParO').textContent = C.par; save(); };
 $('#cVl').onchange = e => { C.vl = e.target.value; save(); };
 $('#cDone').onclick = closeSheet;
-$('#cTestB').onclick = async () => {
-  const out = $('#cTest'), b = $('#cTestB'); b.disabled = true; dead.clear(); const t0 = performance.now();
-  out.textContent = `Asking ${model()}…`;
-  try { const m = await pickModel(null, t => { out.textContent = t; }); out.textContent = `✓ Works — ${m} answered in ${((performance.now() - t0) / 1000).toFixed(1)} s${m !== model() ? ` (${model()} is not available on your key, so ${m} will be used)` : ''}.`; }
-  catch (e) { out.textContent = '✗ ' + (e.message || e); }
-  finally { b.disabled = false; }
-};
+$('#cTestB').addEventListener('click', async () => {
+  const out = $('#cTest'), b = $('#cTestB'); if (b.disabled) return; b.disabled = true; b.textContent = 'Testing…'; dead.clear(); cool.clear();
+  const t0 = Date.now(); let note = `Asking ${model()}…`; const tick = setInterval(() => { out.textContent = `${note} ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
+  out.textContent = note; logReq(`TEST: ${keys().length} key(s), model ${model()}`);
+  try {
+    if (!keys().length) throw new Error('No key saved — paste your Gemini key in the box above.');
+    const m = await pickModel(null, t => { note = t; });
+    clearInterval(tick); out.textContent = `✓ Works — ${m} answered in ${((Date.now() - t0) / 1000).toFixed(1)} s${m !== model() ? `. ${model()} is not available on your key, so ${m} will be used.` : '.'}`;
+  } catch (e) { clearInterval(tick); out.textContent = '✗ ' + (e.message || e); logReq('TEST FAILED: ' + (e.message || e)); }
+  finally { b.disabled = false; b.textContent = 'Test key'; $('#cLog').textContent = LOG.slice().reverse().join('\n'); $('#cLog').closest('details').open = true; }
+});
+$('#cCopy').onclick = async () => { try { await navigator.clipboard.writeText(LOG.join('\n')); toast('Log copied — paste it to Claude'); } catch { toast('Could not copy; take a screenshot instead'); } };
 
 /* ---------------- issue contents ---------------- */
 let I = null; // {id, iss, pages, arts:Map, list}
