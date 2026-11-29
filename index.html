@@ -186,6 +186,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
   <h2 id="iTitle2"></h2>
   <div class="meta" id="iMeta"></div>
   <div class="pbar" id="iBar"><i></i></div>
+  <div class="meta" id="iStat" aria-live="polite"></div>
+  <div class="err" id="iErr"></div>
+  <div class="acts" id="iActs"></div>
   <div class="chips" id="iChips"></div>
   <div id="iList"></div>
 </main>
@@ -237,8 +240,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
   <label class="fld" id="cCustomW"><span>Custom model id</span><input id="cCustom" placeholder="e.g. gemini-3.9-flash" autocomplete="off"></label>
   <div class="row"><label for="cPar">Parallel requests</label><input type="range" id="cPar" min="1" max="8" step="1"><output id="cParO"></output></div>
   <div class="row"><label for="cVl">Word meanings in</label><select id="cVl" style="flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px"><option value="Hindi">Hindi</option><option value="Punjabi (Gurmukhi)">Punjabi</option><option value="">English only</option></select></div>
+  <p class="meta" id="cTest" aria-live="polite"></p>
   <p class="note" id="cStore"></p>
-  <div class="acts"><button class="btn pri" id="cDone">Done</button></div></section>
+  <div class="acts"><button class="btn" id="cTestB">Test key</button><button class="btn pri" id="cDone">Done</button></div></section>
 
 <section class="sheet" id="shImp" aria-label="Add PDF"><div class="grab"></div><h2><span>Add editorials PDF</span></h2>
   <label class="fld"><span>Title</span><input id="iTitle" autocomplete="off"></label>
@@ -261,7 +265,10 @@ const PRICE = {'gemini-3.8-flash':[1.5,7.5],'gemini-4-argon':[4,20],'gemini-3.1-
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str = v => typeof v === 'string' ? v.trim() : '';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = (ms, sig) => new Promise((res, rej) => { if (sig?.aborted) return rej(new DOMException('Stopped', 'AbortError')); const t = setTimeout(res, ms); sig?.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Stopped', 'AbortError')); }, {once:true}); });
+const isAbort = e => e?.name === 'AbortError';
+const STATUS = new Map(); // issue id -> what the job is doing right now
+function setStatus(id, t){ STATUS.set(id, t); refresh(id); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------------- settings ---------------- */
@@ -412,34 +419,66 @@ function refText(pg, boxes){
 }
 
 /* ---------------- Gemini ---------------- */
-let kIdx = 0, okCount = 0; const cool = new Map();
+let kIdx = 0; const cool = new Map(), dead = new Set();
 function keys(){ return C.keys.split(/[\s,;]+/).map(s => s.trim()).filter(s => s.length > 20); }
 function model(){ return C.model === 'custom' ? (C.custom.trim() || 'gemini-3.8-flash') : C.model; }
-function parseJSON(t){ t = t.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, ''); try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('Bad JSON from model'); } }
-async function gemini(parts, maxOut, level = 'low', mdl = model()){
-  const ks = keys(); if (!ks.length) throw Object.assign(new Error('Add a Gemini API key in settings'), {fatal:true});
-  let last, netFails = 0, think = /^gemini-[34]/.test(mdl) && !/lite/.test(mdl);
-  for (let at = 0; at < 7; at++) {
-    let key = null;
-    for (let j = 0; j < ks.length; j++) { const k = ks[(kIdx + j) % ks.length]; if ((cool.get(k) || 0) < Date.now()) { key = k; kIdx = (kIdx + j + 1) % ks.length; break; } }
-    if (!key) { await sleep(Math.max(800, Math.min(...ks.map(k => cool.get(k) || 0)) - Date.now())); continue; }
-    let r;
+function parseJSON(t){ t = t.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, ''); try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('Gemini sent back unreadable output'); } }
+const shortMsg = m => String(m || '').replace(/\s+/g, ' ').replace(/ For more information.*$/i, '').slice(0, 220);
+const gErr = (msg, code, fatal = true) => Object.assign(new Error(msg), {fatal, code});
+// One Gemini request with retries. opt: {signal, onWait(text), timeout, tries}
+async function gemini(parts, maxOut, level = 'low', mdl = model(), opt = {}){
+  const ks = keys(); if (!ks.length) throw gErr('Add your Gemini API key in settings (gear icon)', 'nokey');
+  const {signal, onWait = () => {}, timeout = 150000, tries = 8} = opt;
+  let last, think = /^gemini-[34]/.test(mdl) && !/lite/.test(mdl);
+  for (let at = 0; at < tries; at++) {
+    if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+    const live = ks.filter(k => !dead.has(k + '|' + mdl));
+    if (!live.length) throw gErr(`Your key${ks.length > 1 ? 's have' : ' has'} no quota left for ${mdl}. ${last ? 'Google says: ' + last.message : ''}`, 'quota');
+    let key = null; for (let j = 0; j < live.length; j++) { const k = live[(kIdx + j) % live.length]; if ((cool.get(k) || 0) <= Date.now()) { key = k; kIdx = (kIdx + j + 1) % live.length; break; } }
+    if (!key) { const w = Math.max(1000, Math.min(...live.map(k => cool.get(k) || 0)) - Date.now()); onWait(`Gemini rate limit reached, waiting ${Math.ceil(w / 1000)} s…`); await sleep(w, signal); at--; continue; }
+    const ac = new AbortController(); const onAbort = () => ac.abort(); signal?.addEventListener('abort', onAbort, {once:true});
+    let timedOut = false; const to = setTimeout(() => { timedOut = true; ac.abort(); }, timeout);
+    let r, j;
     try {
-      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 300000);
       r = await fetch(API + encodeURIComponent(mdl) + ':generateContent?key=' + encodeURIComponent(key), {method:'POST', headers:{'content-type':'application/json'}, signal:ac.signal,
         body:JSON.stringify({contents:[{role:'user', parts}], generationConfig:{responseMimeType:'application/json', maxOutputTokens:maxOut, ...(think ? {thinkingConfig:{thinkingLevel:level}} : {})}})});
-      clearTimeout(to);
-    } catch (e) { last = e; netFails++; if (netFails >= 3 && !okCount) throw Object.assign(new Error("Can't reach Gemini from here (offline or blocked)"), {fatal:true}); await sleep(1500 * (at + 1)); continue; }
-    if (r.status === 429 || r.status >= 500) { cool.set(key, Date.now() + (r.status === 429 ? 15000 * (at + 1) : 4000)); last = new Error('Gemini busy (' + r.status + ')'); continue; }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok && think && r.status === 400 && /think/i.test(j.error?.message || '')) { think = false; continue; }
-    if (!r.ok) throw Object.assign(new Error(j.error?.message || 'HTTP ' + r.status), {fatal:[400, 401, 403, 404].includes(r.status)});
+      j = await r.json().catch(() => ({}));
+    } catch (e) {
+      clearTimeout(to); signal?.removeEventListener('abort', onAbort);
+      if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+      last = new Error(timedOut ? `Gemini did not answer within ${timeout / 1000} s` : "Can't reach Gemini — check your internet connection");
+      onWait(last.message + ', trying again…'); await sleep(2000 * (at + 1), signal); continue;
+    }
+    clearTimeout(to); signal?.removeEventListener('abort', onAbort);
+    const msg = shortMsg(j.error?.message || ('HTTP ' + r.status));
+    if (r.status === 429) {
+      last = new Error(msg);
+      if (/limit:\s*0\b|per ?day|PerDay|billing|not available|free tier/i.test(msg)) { dead.add(key + '|' + mdl); continue; }
+      const rd = (j.error?.details || []).map(d => d.retryDelay).find(Boolean); const secs = rd ? Math.ceil(parseFloat(rd)) : 20 * (at + 1);
+      cool.set(key, Date.now() + Math.min(120, secs) * 1000); continue;
+    }
+    if (r.status >= 500) { last = new Error('Gemini server error: ' + msg); onWait('Gemini is busy, trying again…'); cool.set(key, Date.now() + 4000); continue; }
+    if (!r.ok && think && r.status === 400 && /think/i.test(msg)) { think = false; at--; continue; }
+    if (r.status === 404 || (r.status === 400 && /model|not found|not supported/i.test(msg) && !/api key/i.test(msg))) throw gErr(`Model ${mdl} is not available: ${msg}`, 'model');
+    if (r.status === 400 && /api key/i.test(msg)) { dead.add(key + '|' + mdl); last = new Error('A key is not valid: ' + msg); if (ks.every(k => dead.has(k + '|' + mdl))) throw gErr('Your Gemini key is not valid. ' + msg, 'badkey'); continue; }
+    if (!r.ok) throw gErr(`Gemini error ${r.status}: ${msg}`, 'http', r.status === 401 || r.status === 403);
     const cand = j.candidates?.[0]; const txt = (cand?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
     const u = j.usageMetadata || {};
-    try { const js = parseJSON(txt); okCount++; return {js, tin:u.promptTokenCount || 0, tout:(u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)}; }
+    if (!txt && cand?.finishReason && cand.finishReason !== 'STOP' && cand.finishReason !== 'MAX_TOKENS') throw gErr(`Gemini refused this page (${cand.finishReason})`, 'blocked', false);
+    try { const js = parseJSON(txt); return {js, tin:u.promptTokenCount || 0, tout:(u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)}; }
     catch (e) { last = e; if (cand?.finishReason === 'MAX_TOKENS') maxOut = Math.min(maxOut * 2, 65000); }
   }
   throw last || new Error('Gemini failed');
+}
+// Finds a model this key can actually use, starting with the chosen one.
+const CHAIN = ['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash'];
+async function pickModel(signal, onWait){
+  const want = model(); const list = [want, ...CHAIN.filter(m => m !== want)]; let firstErr = null;
+  for (const m of list) {
+    try { await gemini([{text:'Reply with exactly this JSON: {"ok":true}'}], 2048, 'low', m, {signal, onWait, timeout:30000, tries:2}); return m; }
+    catch (e) { if (isAbort(e)) throw e; firstErr ||= e; if (!['model','quota'].includes(e.code)) throw e; }
+  }
+  throw firstErr;
 }
 
 const P_LAYOUT = `You are the layout reader for a scanned or digital NEWSPAPER page (usually an editorial / opinion page). Map every piece of reading text on it.
@@ -526,24 +565,31 @@ async function cropArt(pg, boxes, outline = true, maxSide = 3400){
 const Jobs = {cur:null, q:[]};
 function enqueue(id){ if (Jobs.cur?.id === id || Jobs.q.includes(id)) return; Jobs.q.push(id); pump(); }
 async function pump(){
-  if (Jobs.cur || !Jobs.q.length) return; const ctl = {id:Jobs.q.shift(), stop:false}; Jobs.cur = ctl;
-  try { await runJob(ctl); } catch (e) { console.error(e); toast(String(e.message || e), 5000); }
-  Jobs.cur = null; if (!Jobs.q.length) unwake(); refresh(ctl.id, true); pump();
+  if (Jobs.cur || !Jobs.q.length) return; const ctl = {id:Jobs.q.shift(), stop:false, ac:new AbortController()}; Jobs.cur = ctl;
+  try { await runJob(ctl); } catch (e) { if (!isAbort(e)) { console.error(e); toast(String(e.message || e), 6000); const iss = await DBX.get('issues', ctl.id); if (iss) { iss.err = String(e.message || e); iss.paused = true; await DBX.put('issues', iss); } } }
+  STATUS.delete(ctl.id); if (Jobs.cur === ctl) Jobs.cur = null; if (!Jobs.q.length) unwake(); refresh(ctl.id, true); pump();
 }
-function stopJob(id){ if (Jobs.cur?.id === id) Jobs.cur.stop = true; Jobs.q = Jobs.q.filter(x => x !== id); }
+function stopJob(id){ const c = Jobs.cur; if (c?.id === id) { c.stop = true; c.ac.abort(); Jobs.cur = null; STATUS.delete(id); setTimeout(pump, 50); } Jobs.q = Jobs.q.filter(x => x !== id); }
 const running = id => Jobs.cur?.id === id || Jobs.q.includes(id);
 const wanted = (iss, a) => iss.full || a.kind === 'editorial' || a.kind === 'oped' || a.kind === 'other';
 async function runJob(ctl){
-  const id = ctl.id, iss = await DBX.get('issues', id); if (!iss) return;
+  const id = ctl.id, sig = ctl.ac.signal, iss = await DBX.get('issues', id); if (!iss) return;
   const pb = await DBX.get('pdfs', id); if (!pb) { iss.err = 'PDF missing'; await DBX.put('issues', iss); return; }
   iss.err = ''; iss.paused = false; await DBX.put('issues', iss);
   const pages = new Map((await DBX.range('pages', id)).map(p => [p.n, p])); const done = new Set(await DBX.keys('arts', id));
   const tasks = [];
   for (let n = iss.from; n <= iss.to; n++) { const p = pages.get(n); if (!p) tasks.push({n, i:-1}); else p.arts.forEach((a, i) => { if (wanted(iss, a) && !done.has(ak(id, n, i))) tasks.push({n, i}); }); }
   if (!tasks.length) return;
-  await wake(); const pdf = await openPdf(pb.blob); const getPg = pageGetter(pdf);
+  await wake();
+  setStatus(id, 'Checking your Gemini key and model…');
+  const onWait = t => !ctl.stop && setStatus(id, t);
+  const mdl = await pickModel(sig, onWait); if (ctl.stop) return;
+  if (mdl !== model()) toast(`${model()} isn't available on your key, so ${mdl} is being used`, 6000);
+  iss.model = mdl;
+  setStatus(id, 'Opening the PDF…');
+  const pdf = await openPdf(pb.blob); const getPg = pageGetter(pdf);
   const pick = () => { if (!tasks.length) return null; let b = 0; for (let k = 1; k < tasks.length; k++) if (tasks[k].n < tasks[b].n || (tasks[k].n === tasks[b].n && tasks[k].i < tasks[b].i)) b = k; return tasks.splice(b, 1)[0]; };
-  let active = 0, fatal = null; const mdl = model(); iss.model = mdl;
+  let active = 0, fatal = null;
   const count = r => { iss.tin = (iss.tin || 0) + (r.tin || 0); iss.tout = (iss.tout || 0) + (r.tout || 0); };
   const work = async () => {
     while (!ctl.stop && !fatal) {
@@ -551,41 +597,47 @@ async function runJob(ctl){
       active++;
       try {
         if (t.i < 0) {
-          const rec = await doLayout(getPg, id, t.n, mdl); count(rec); pages.set(t.n, rec); await DBX.put('pages', rec);
+          setStatus(id, `Page ${t.n}: finding the articles…`);
+          const rec = await doLayout(getPg, id, t.n, mdl, sig, onWait); if (ctl.stop) break;
+          count(rec); pages.set(t.n, rec); await DBX.put('pages', rec);
           rec.arts.forEach((a, i) => { if (wanted(iss, a)) tasks.push({n:t.n, i}); });
         } else {
-          const rec = await doArticle(getPg, id, pages.get(t.n), t.i, mdl); count(rec); await DBX.put('arts', rec);
+          const pr = pages.get(t.n); setStatus(id, `Page ${t.n}: transcribing “${(pr.arts[t.i].title || 'article').slice(0, 60)}”…`);
+          const rec = await doArticle(getPg, id, pr, t.i, mdl, sig, onWait); if (ctl.stop) break;
+          count(rec); await DBX.put('arts', rec);
         }
       } catch (e) {
+        if (ctl.stop || isAbort(e)) break;
         if (e.fatal) { fatal = e; tasks.push(t); }
         else { console.warn(t, e); const msg = String(e.message || e);
           if (t.i < 0) { const rec = {k:pk(id, t.n), n:t.n, paper:'', date:'', arts:[], err:msg}; pages.set(t.n, rec); await DBX.put('pages', rec); }
           else { const pr = pages.get(t.n), a = pr.arts[t.i]; await DBX.put('arts', {k:ak(id, t.n, t.i), n:t.n, i:t.i, paper:pr.paper, kind:a.kind, title:a.title, author:a.author, err:msg, blocks:[]}); } }
       } finally { active--; }
+      if (ctl.stop) break;
       await DBX.put('issues', iss); refresh(id);
     }
   };
-  await Promise.all(Array.from({length:clamp(+C.par || 3, 1, 8)}, work));
-  if (fatal) { iss.err = fatal.message; iss.paused = true; toast(fatal.message, 5000); }
-  if (ctl.stop) iss.paused = true;
-  await DBX.put('issues', iss); kill(pdf);
+  try { await Promise.all(Array.from({length:clamp(+C.par || 3, 1, 8)}, work)); } finally { kill(pdf); }
+  if (ctl.stop) return; // paused or deleted: leave the record alone
+  if (fatal) { iss.err = fatal.message; iss.paused = true; toast(fatal.message, 7000); }
+  await DBX.put('issues', iss);
 }
-async function doLayout(getPg, id, n, mdl){
+async function doLayout(getPg, id, n, mdl, signal, onWait){
   const pg = await getPg(n); const img = await b64(await scaledBlob(pg.blob, 1600, .85));
-  const r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:P_LAYOUT + `\n\n(This is page ${n} of the PDF.)`}], 8192, 'medium', mdl);
+  const r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:P_LAYOUT + `\n\n(This is page ${n} of the PDF.)`}], 8192, 'medium', mdl, {signal, onWait});
   const js = r.js || {};
   const arts = (Array.isArray(js.articles) ? js.articles : []).map(a => ({kind:normKind(a.kind), title:str(a.title), author:str(a.author), boxes:normBoxes(a.boxes ?? a.box_2d ?? a.box)})).filter(a => a.boxes.length);
   return {k:pk(id, n), n, paper:str(js.paper), date:str(js.date), pkind:str(js.page), arts, good:pg.text.good, tin:r.tin, tout:r.tout};
 }
-async function doArticle(getPg, id, pr, i, mdl){
+async function doArticle(getPg, id, pr, i, mdl, signal, onWait){
   const a = pr.arts[i]; const pg = await getPg(pr.n);
   const img = await b64(await cropArt(pg, a.boxes));
   let ref = pg.text.good ? refText(pg, a.boxes) : ''; if (ref.replace(/\s/g, '').length < 120) ref = '';
   const prompt = pArticle(a, pr, ref);
-  let r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:prompt}], 16000, 'low', mdl);
+  let r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:prompt}], 16000, 'low', mdl, {signal, onWait});
   let out = normArt(r.js || {}), tin = r.tin, tout = r.tout, score = ref ? overlap(out, ref) : null;
   if (!out.blocks.length || (ref && score < .9)) { // second, stricter attempt; keep the better one
-    const r2 = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:prompt + (ref ? `\n\nA previous attempt matched only ${Math.round(score * 100)}% of the reference words. Transcribe again, word for word, taking exact wording from the reference text.` : '\n\nA previous attempt returned no text. Transcribe the outlined article fully.')}], 16000, 'medium', mdl);
+    const r2 = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:prompt + (ref ? `\n\nA previous attempt matched only ${Math.round(score * 100)}% of the reference words. Transcribe again, word for word, taking exact wording from the reference text.` : '\n\nA previous attempt returned no text. Transcribe the outlined article fully.')}], 16000, 'medium', mdl, {signal, onWait});
     const o2 = normArt(r2.js || {}), s2 = ref ? overlap(o2, ref) : null; tin += r2.tin; tout += r2.tout;
     if (o2.blocks.length && (!out.blocks.length || (ref && s2 > score))) { out = o2; score = s2; }
   }
@@ -611,7 +663,7 @@ async function renderLib(){
     return `<div class="iss" data-id="${esc(m.id)}"><button class="cv" data-a="open" aria-label="Open" style="${url ? `background-image:url('${url}')` : ''}"></button>
       <div><h3>${esc(m.title)}</h3>
       <div class="meta">${m.to - m.from + 1} pages · ${st.ok} articles${!finished ? ` · ${st.pct}%${run ? ' transcribing…' : ' paused'}` : ''}${m.tin ? ` · ${Math.round((m.tin + m.tout) / 1000)}k tokens${cost(m)}` : ''}${st.bad ? ` · ${st.bad} failed` : ''}</div>
-      ${!finished ? `<div class="pbar"><i style="width:${st.pct}%"></i></div>` : ''}${m.err ? `<div class="err">${esc(m.err)}</div>` : ''}
+      ${!finished ? `<div class="pbar"><i style="width:${st.pct}%"></i></div>` : ''}${run && STATUS.get(m.id) ? `<div class="meta">${esc(STATUS.get(m.id))}</div>` : ''}${m.err ? `<div class="err">${esc(m.err)}</div>` : ''}
       <div class="acts"><button class="btn pri sm" data-a="open">Open</button>${!finished ? (run ? `<button class="btn sm" data-a="pause">Pause</button>` : `<button class="btn sm" data-a="resume">Resume</button>`) : ''}${st.bad && !run ? `<button class="btn sm" data-a="retry">Retry failed</button>` : ''}<button class="btn ghost sm" data-a="del">Delete</button></div></div></div>`;
   }));
   $('#libList').innerHTML = rows.join('');
@@ -621,17 +673,17 @@ async function retryFailed(id){
   const arts = await DBX.range('arts', id), pages = await DBX.range('pages', id);
   for (const a of arts) if (a.err) await DBX.del('arts', a.k);
   for (const p of pages) if (p.err) await DBX.del('pages', p.k);
-  enqueue(id); refresh(id, true);
+  dead.clear(); const m = await DBX.get('issues', id); if (m) { m.err = ''; m.paused = false; await DBX.put('issues', m); } enqueue(id); refresh(id, true);
 }
 $('#libList').onclick = async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('.iss').dataset.id, a = b.dataset.a;
   if (a === 'open') openIssue(id);
-  else if (a === 'pause') { stopJob(id); toast('Pausing after the current requests…'); setTimeout(renderLib, 400); }
-  else if (a === 'resume') { if (!keys().length) { toast('Add a Gemini key first'); openApp(); return; } enqueue(id); renderLib(); }
+  else if (a === 'pause') { stopJob(id); const m = await DBX.get('issues', id); m.paused = true; await DBX.put('issues', m); renderLib(); }
+  else if (a === 'resume') { if (!keys().length) { toast('Add a Gemini key first'); openApp(); return; } dead.clear(); enqueue(id); renderLib(); }
   else if (a === 'retry') retryFailed(id);
   else if (a === 'del') {
     if (!(await ask('Delete this PDF?', 'The PDF and all its transcribed articles will be removed from this device.', 'Delete'))) return;
-    stopJob(id); while (Jobs.cur?.id === id) await sleep(200);
+    stopJob(id);
     for (const s of ['issues','pdfs']) await DBX.del(s, id); await DBX.delRange('pages', id); await DBX.delRange('arts', id);
     try { localStorage.removeItem('samp.pos.' + id); } catch {} renderLib();
   }
@@ -685,16 +737,23 @@ drop.addEventListener('drop', e => startImport(e.dataTransfer.files[0]));
 /* ---------------- settings sheet ---------------- */
 function openApp(){
   $('#cKeys').value = C.keys; $('#cModel').value = C.model; $('#cCustom').value = C.custom; $('#cPar').value = C.par; $('#cParO').textContent = C.par; $('#cVl').value = C.vl; $('#cCustomW').hidden = C.model !== 'custom';
-  sheet('#shApp'); $('#cStore').textContent = '';
+  sheet('#shApp'); $('#cStore').textContent = ''; $('#cTest').textContent = '';
   navigator.storage?.estimate?.().then(e => { $('#cStore').textContent = `Storage used on this device: ${(e.usage / 1048576).toFixed(0)} MB of ${(e.quota / 1073741824).toFixed(1)} GB available.`; }).catch(() => {});
 }
 $('#bApp').onclick = openApp;
-$('#cKeys').oninput = e => { C.keys = e.target.value; save(); };
+$('#cKeys').oninput = e => { C.keys = e.target.value; dead.clear(); save(); };
 $('#cModel').onchange = e => { C.model = e.target.value; $('#cCustomW').hidden = C.model !== 'custom'; save(); };
 $('#cCustom').oninput = e => { C.custom = e.target.value; save(); };
 $('#cPar').oninput = e => { C.par = +e.target.value; $('#cParO').textContent = C.par; save(); };
 $('#cVl').onchange = e => { C.vl = e.target.value; save(); };
 $('#cDone').onclick = closeSheet;
+$('#cTestB').onclick = async () => {
+  const out = $('#cTest'), b = $('#cTestB'); b.disabled = true; dead.clear(); const t0 = performance.now();
+  out.textContent = `Asking ${model()}…`;
+  try { const m = await pickModel(null, t => { out.textContent = t; }); out.textContent = `✓ Works — ${m} answered in ${((performance.now() - t0) / 1000).toFixed(1)} s${m !== model() ? ` (${model()} is not available on your key, so ${m} will be used)` : ''}.`; }
+  catch (e) { out.textContent = '✗ ' + (e.message || e); }
+  finally { b.disabled = false; }
+};
 
 /* ---------------- issue contents ---------------- */
 let I = null; // {id, iss, pages, arts:Map, list}
@@ -713,8 +772,14 @@ async function loadIssue(keepScroll){
 async function renderIssue(){
   const iss = I.iss, st = await issueStats(iss), run = running(iss.id), tot = iss.to - iss.from + 1;
   $('#iTitle2').textContent = iss.title;
-  $('#iMeta').textContent = `${st.ok} articles${st.pages.length < tot || st.done < st.total ? ` · ${run ? 'transcribing' : 'paused'} · page ${Math.min(tot, st.pages.length + (run ? 1 : 0))} of ${tot}` : ''}${iss.tin ? ` · ${Math.round((iss.tin + iss.tout) / 1000)}k tokens${cost(iss)}` : ''}${iss.err ? ' · ' + iss.err : ''}`;
-  $('#iBar').hidden = !(st.pages.length < tot || st.done < st.total); $('#iBar').firstChild.style.width = st.pct + '%';
+  $('#iMeta').textContent = `${st.ok} articles · ${st.pages.length} of ${tot} pages read${iss.tin ? ` · ${Math.round((iss.tin + iss.tout) / 1000)}k tokens${cost(iss)}` : ''}${iss.model ? ' · ' + iss.model : ''}`;
+  const unfinished = st.pages.length < tot || st.done < st.total;
+  $('#iBar').hidden = !unfinished; $('#iBar').firstChild.style.width = st.pct + '%';
+  $('#iStat').textContent = run ? (STATUS.get(iss.id) || 'Starting…') : '';
+  $('#iErr').textContent = iss.err || '';
+  const badPages = st.pages.filter(p => p.err);
+  $('#iActs').innerHTML = (unfinished ? (run ? '<button class="btn sm" data-x="pause">Pause</button>' : '<button class="btn pri sm" data-x="resume">Resume</button>') : '')
+    + (!run && (st.bad || badPages.length) ? '<button class="btn sm" data-x="retry">Retry failed</button>' : '') + '<button class="btn ghost sm" data-x="del">Delete</button>';
   $('#iChips').innerHTML = FILTERS.filter(([k]) => k === 'all' || I.items.some(x => x.meta.kind === k || (k === 'oped' && x.meta.kind === 'other'))).map(([k, l]) => `<button data-f="${k}" class="${S.filter === k ? 'on' : ''}">${l}</button>`).join('');
   let h = '', lastPaper = null;
   const vis = I.items.filter(x => S.filter === 'all' || x.meta.kind === S.filter || (S.filter === 'oped' && x.meta.kind === 'other'));
@@ -724,14 +789,27 @@ async function renderIssue(){
     const sub = !r ? (run ? 'Transcribing…' : 'Not transcribed yet') : r.err ? 'Failed — tap to retry' : [r.author, r.score != null && r.score < .9 ? 'check original' : ''].filter(Boolean).join(' · ');
     h += `<button class="it ${cls}" data-k="${esc(x.k)}">${r && !r.err ? `<span class="rd">${Math.max(1, Math.round(words(r) / 220))} min</span>` : ''}<span class="kc">${KLABEL[x.meta.kind]}</span><b>${esc((r && !r.err && r.title) || x.meta.title || 'Untitled')}</b><small>${esc(sub)}</small></button>`;
   }
-  if (!vis.length) h = `<div class="empty">${run ? '<div class="spin"></div><p>Reading the first page…<br><small>Articles appear here as each one is transcribed.</small></p>' : '<p>No articles here.</p>'}</div>`;
+  for (const p of st.pages.filter(p => p.err)) h += `<button class="it bad" data-pg="${p.n}"><span class="kc">Page ${p.n}</span><b>Couldn't read this page</b><small>${esc(p.err)} — tap to retry</small></button>`;
+  if (!vis.length && !h) h = `<div class="empty">${run ? `<div class="spin"></div><p>${esc(STATUS.get(iss.id) || 'Starting…')}<br><small>Articles appear here as each one is transcribed.</small></p>` : iss.err ? '<p>Stopped — see the message above, then tap Resume.</p>' : '<p>No articles yet. Tap Resume to continue.</p>'}</div>`;
   const y = scrollY; $('#iList').innerHTML = h; scrollTo(0, y);
 }
 async function openIssue(id){ I = {id}; await loadIssue(); $('#lib').hidden = true; $('#issue').hidden = false; scrollTo(0, 0); history.pushState({v:'issue'}, ''); }
 function closeIssue(){ I = null; $('#issue').hidden = true; $('#lib').hidden = false; renderLib(); }
 $('#iBack').onclick = () => history.state?.v === 'issue' ? history.back() : closeIssue();
+$('#iActs').onclick = async e => {
+  const b = e.target.closest('[data-x]'); if (!b || !I) return; const id = I.id, x = b.dataset.x;
+  if (x === 'pause') { stopJob(id); const m = await DBX.get('issues', id); m.paused = true; await DBX.put('issues', m); loadIssue(); }
+  else if (x === 'resume') { if (!keys().length) { toast('Add a Gemini key first'); openApp(); return; } dead.clear(); const m = await DBX.get('issues', id); m.err = ''; m.paused = false; await DBX.put('issues', m); enqueue(id); loadIssue(); }
+  else if (x === 'retry') retryFailed(id);
+  else if (x === 'del') {
+    if (!(await ask('Delete this PDF?', 'The PDF and all its transcribed articles will be removed from this device.', 'Delete'))) return;
+    stopJob(id); for (const s of ['issues','pdfs']) await DBX.del(s, id); await DBX.delRange('pages', id); await DBX.delRange('arts', id);
+    try { localStorage.removeItem('samp.pos.' + id); } catch {} history.state?.v === 'issue' ? history.back() : closeIssue();
+  }
+};
 $('#iChips').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; save(); loadIssue(); };
 $('#iList').onclick = async e => {
+  const pgb = e.target.closest('[data-pg]'); if (pgb) { await DBX.del('pages', pk(I.id, +pgb.dataset.pg)); dead.clear(); enqueue(I.id); toast('Retrying page ' + pgb.dataset.pg + '…'); loadIssue(); return; }
   const b = e.target.closest('[data-k]'); if (!b) return; const x = I.items.find(y => y.k === b.dataset.k); if (!x) return;
   if (!x.rec) { toast(running(I.id) ? 'Still transcribing this one…' : 'Tap Resume in the library to continue'); return; }
   if (x.rec.err) { await DBX.del('arts', x.k); enqueue(I.id); toast('Retrying…'); loadIssue(); return; }
@@ -824,7 +902,7 @@ vocab: 8 to 15 genuinely difficult or exam-worthy words, idioms and phrases from
 
 ARTICLE:
 ${text}`;
-  try { const r = await gemini([{text:prompt}], 4096, 'low'); a.ex = r.js || {}; await DBX.put('arts', a); if (R && R.list[R.idx] === a) { renderEx(a); markVocab(a.ex.vocab); } }
+  try { const r = await gemini([{text:prompt}], 4096, 'low', I.iss.model || model()); a.ex = r.js || {}; await DBX.put('arts', a); if (R && R.list[R.idx] === a) { renderEx(a); markVocab(a.ex.vocab); } }
   catch (e) { $('#exBody').textContent = 'Could not get the summary: ' + (e.message || e); }
 }
 $('#rEx').onclick = () => explain(false);
@@ -851,7 +929,7 @@ $('#oRedo').onclick = async () => {
   if (!keys().length) { toast('Add a Gemini key first'); return; }
   const btn = $('#oRedo'); btn.disabled = true; btn.textContent = 'Transcribing…';
   try { if (!R.pdf) { const pb = await DBX.get('pdfs', I.id); R.pdf = await openPdf(pb.blob); R.getPg = pageGetter(R.pdf); }
-    const rec = await doArticle(R.getPg, I.id, pr, a.i, model()); const iss = await DBX.get('issues', I.id); iss.tin += rec.tin; iss.tout += rec.tout; await DBX.put('issues', iss); await DBX.put('arts', rec);
+    const rec = await doArticle(R.getPg, I.id, pr, a.i, I.iss.model || model()); const iss = await DBX.get('issues', I.id); iss.tin += rec.tin; iss.tout += rec.tout; await DBX.put('issues', iss); await DBX.put('arts', rec);
     R.list[R.idx] = rec; history.back(); show(R.idx, 0); toast('Re-transcribed'); loadIssue(); }
   catch (e) { toast('Failed: ' + (e.message || e), 4000); }
   finally { btn.disabled = false; btn.textContent = 'Re-transcribe'; }
