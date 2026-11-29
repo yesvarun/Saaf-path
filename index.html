@@ -1,1055 +1,919 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#171512">
-<title>ਸਾਫ਼ ਪਾਠ · Saaf Path — Editorial Reader</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sampadkiya — editorial reader</title>
+<meta name="theme-color" content="#f6f3ec">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Source+Serif+4:opsz,ital,wght@8..60,0,400;8..60,0,600;8..60,1,400&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
-:root{
-  --ink:#171512; --paper:#F7F3E9; --paper-2:#EFE9DA; --rule:#D8D0BC;
-  --press:#9E1B1B; --press-2:#C9403A; --muted:#6E6656;
-  --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --disp:"Fraunces",Georgia,serif;
-  --read:"Source Serif 4",Georgia,"Noto Serif",serif;
-}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{height:100%}
-body{font-family:var(--ui);background:var(--paper);color:var(--ink);min-height:100%;
-  padding-bottom:env(safe-area-inset-bottom)}
-button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer}
-input,select{font-family:inherit}
-.hide{display:none!important}
+/* VOICE: a serious newspaper's opinion desk — calm, exact, nothing decorative.
+   IDEA: a clean reading copy of every editorial page, filed by newspaper.
+   PICTURE: the article text itself; contents grouped under each paper's name.
+   COLOUR and TYPE: reader-chosen paper and ink; one deep-ink blue accent; Literata by default.
+   LAYOUT: library → issue contents by newspaper → full-screen article, swipe between articles. */
+:root{--bg:#f6f3ec;--ink:#1f1d1a;--fs:19px;--lh:1.62;--mw:36em;--pad:20px;--font:Literata,Georgia,serif;--align:left;--hy:auto;--ps:.85em;--wt:400;--accent:#1f4e79;
+--muted:color-mix(in srgb,var(--ink) 60%,var(--bg));--line:color-mix(in srgb,var(--ink) 14%,var(--bg));--card:color-mix(in srgb,var(--ink) 5%,var(--bg));
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ghost{background:none;border-color:transparent}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.ib{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;border-radius:12px}
+.ib:active,.btn:active{opacity:.7}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:calc(var(--st) + 22px) max(4vw,16px) calc(var(--sb) + 40px)}
 
-/* ---------- masthead ---------- */
-header.mast{padding:calc(14px + env(safe-area-inset-top)) 18px 10px;border-bottom:3px double var(--ink);
-  display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.mast h1{font-family:var(--disp);font-weight:700;font-size:26px;letter-spacing:-.01em;line-height:1}
-.mast h1 small{display:block;font-family:var(--ui);font-weight:600;font-size:10px;letter-spacing:.22em;
-  text-transform:uppercase;color:var(--press);margin-top:5px}
-.mast .gear{font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--rule);
-  border-radius:999px;padding:7px 12px;background:#fff8}
-.dateline{padding:7px 18px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
-  border-bottom:1px solid var(--rule);display:flex;justify-content:space-between}
+/* library */
+.mast{display:flex;align-items:flex-end;gap:12px;border-bottom:3px double var(--ink);padding-bottom:12px;margin-bottom:18px}
+.mast h1{font:700 clamp(32px,8.5vw,50px)/1 var(--font);margin:0}
+.mast p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.mast .sp{flex:1}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:26px 18px;text-align:center;color:var(--muted)}
+.drop b{display:block;color:var(--ink);font:600 20px/1.3 var(--font);margin-bottom:6px}
+.drop.on{border-color:var(--accent)}
+.iss{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.iss .cv{width:72px;aspect-ratio:2/3;border-radius:5px;background:var(--card) center/cover;box-shadow:0 1px 2px #0002,0 6px 14px -8px #0006;border:0;padding:0}
+.iss h3{margin:0 0 2px;font:600 17px/1.3 var(--font);overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--muted)}
+.err{font-size:13px;color:#b3261e;margin-top:4px}
+.pbar{height:4px;border-radius:2px;background:var(--line);margin:8px 0;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.note{font-size:13px;color:var(--muted);margin:18px 0 0}
 
-/* ---------- library ---------- */
-.wrap{padding:16px 18px 40px;max-width:720px;margin:0 auto}
-.drop{margin-top:6px;border:2px dashed var(--rule);border-radius:14px;background:#fff7;
-  padding:26px 18px;text-align:center}
-.drop .big{font-family:var(--disp);font-weight:600;font-size:19px}
-.drop p{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.5}
-.btn{display:inline-block;background:var(--press);color:#FBF6EA;font-weight:700;font-size:15px;
-  padding:13px 22px;border-radius:999px;margin-top:14px;box-shadow:0 2px 0 #6d1010}
-.btn:active{transform:translateY(1px);box-shadow:none}
-.btn.ghost{background:transparent;color:var(--press);box-shadow:none;border:1.5px solid var(--press)}
-.sec-label{margin:26px 0 8px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;
-  color:var(--muted);display:flex;align-items:center;gap:10px}
-.sec-label::after{content:"";flex:1;height:1px;background:var(--rule)}
-.edition{background:#fff9;border:1px solid var(--rule);border-radius:12px;padding:14px 14px 12px;
-  margin-bottom:10px;display:flex;gap:12px;align-items:center}
-.edition .folio{font-family:var(--disp);font-weight:700;font-size:20px;color:var(--press);min-width:44px;
-  text-align:center;border-right:1px solid var(--rule);padding-right:12px;line-height:1.1}
-.edition .folio span{display:block;font-family:var(--ui);font-size:9px;letter-spacing:.15em;color:var(--muted);font-weight:600}
-.edition .meta{flex:1;min-width:0}
-.edition .meta b{font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.edition .meta i{font-style:normal;color:var(--muted);font-size:12px}
-.edition .del{color:var(--muted);font-size:18px;padding:8px}
-.empty{color:var(--muted);font-size:13px;padding:8px 2px}
+/* issue contents */
+#issue .top{display:flex;align-items:center;gap:4px;margin:-8px 0 8px -10px}
+#issue h2{font:700 26px/1.15 var(--font);margin:0 0 4px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:none;font-size:14px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.paper{display:flex;align-items:baseline;gap:8px;font:700 19px/1.2 var(--font);margin:26px 0 4px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.paper small{font:13px system-ui,sans-serif;color:var(--muted);font-weight:400}
+.it{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 2px}
+.it b{display:block;font:600 17px/1.3 var(--font);margin:2px 0 3px}
+.it small{color:var(--muted);font-size:13px}
+.it.wait b{color:var(--muted)}
+.it.bad b{color:#b3261e}
+.kc{display:inline-block;font-size:11.5px;font-weight:600;color:var(--accent);margin-right:6px}
+.it .rd{float:right;font-size:12px;color:var(--muted)}
 
-/* ---------- processing ---------- */
-.proc{max-width:720px;margin:0 auto;padding:26px 18px 40px;text-align:center}
-.pressbar{height:14px;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;background:#fff8;margin:18px 0 8px}
-.pressbar i{display:block;height:100%;width:0%;background:repeating-linear-gradient(45deg,var(--press),var(--press) 8px,var(--press-2) 8px,var(--press-2) 16px);transition:width .4s}
-.proc .stat{font-family:var(--disp);font-weight:600;font-size:20px;margin-top:14px}
-.proc .sub{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.6}
-.ticker{margin-top:18px;text-align:left;background:#fff8;border:1px solid var(--rule);border-radius:12px;
-  padding:12px 14px;font-size:12.5px;color:var(--muted);max-height:180px;overflow:auto;line-height:1.7}
-.ticker b{color:var(--ink)}
-.costline{margin-top:14px;font-size:12px;color:var(--muted)}
-.costline b{color:var(--press)}
+/* reader */
+#reader{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
+#pane{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;padding-top:calc(var(--st) + 60px);will-change:transform}
+.bar{position:absolute;left:0;right:0;z-index:5;display:flex;align-items:center;gap:0;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .25s}
+#top{top:0;padding:var(--st) 2px 0;border-bottom:1px solid var(--line)}
+#top .t{flex:1;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+#bot{bottom:0;padding:0 14px var(--sb);height:calc(40px + var(--sb));font-size:12px;color:var(--muted);gap:10px;border-top:1px solid var(--line)}
+#bot .sp{flex:1}
+#prog{position:absolute;top:-1px;left:0;height:2px;background:var(--accent);width:0}
+.hideui #top{transform:translateY(-105%)}.hideui #bot{transform:translateY(105%)}
+#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:30}
+.art{max-width:var(--mw);margin:0 auto;padding:10px var(--pad) calc(var(--sb) + 110px);font-family:var(--font);font-size:var(--fs);line-height:var(--lh);font-weight:var(--wt);text-align:var(--align);hyphens:var(--hy);-webkit-hyphens:var(--hy);overflow-wrap:break-word}
+.art header{text-align:left;margin:.2em 0 1.3em}
+.art .src{font:600 12.5px/1.3 system-ui,sans-serif;color:var(--muted);margin:0 0 .9em;display:flex;gap:8px;flex-wrap:wrap}
+.art .src span{color:var(--accent)}
+.art .kick{font-size:.72em;font-weight:700;color:var(--accent);margin:0 0 .45em;line-height:1.3}
+.art h1{font-size:1.66em;line-height:1.15;margin:0 0 .45em;font-weight:700;text-wrap:balance;hyphens:manual}
+.art h3{font-size:1.04em;line-height:1.3;margin:1.5em 0 .5em;font-weight:700;text-align:left}
+.art .dek{font-size:1.08em;line-height:1.45;color:var(--muted);margin:0 0 .7em;text-align:left}
+.art .by{font-family:system-ui,sans-serif;font-size:.72em;color:var(--muted);margin:0;text-align:left}
+.art p{margin:0 0 var(--ps)}
+.indent .art p{margin:0}.indent .art p+p{text-indent:1.3em}
+.indent .art .dek,.indent .art .by,.indent .art .cap,.indent .art .sign{margin-bottom:.6em}
+.dropcap .art p.first::first-letter{float:left;font-size:3.3em;line-height:.86;padding:.06em .09em 0 0;font-weight:700;color:var(--accent)}
+.art .cap{font-family:system-ui,sans-serif;font-size:.7em;line-height:1.45;color:var(--muted);text-align:left;margin:0 0 1em}
+.art .sign{text-align:right;font-style:italic;font-size:.9em;color:var(--muted)}
+.art blockquote{margin:1.3em 0;padding:.1em 0 .1em .9em;border-left:3px solid var(--accent);font-size:1.15em;line-height:1.38;font-style:italic;text-align:left}
+.art .anote{margin-top:1.6em;padding-top:.8em;border-top:1px solid var(--line);font-style:italic;font-size:.85em;color:var(--muted)}
+.art .warn{font:13px/1.4 system-ui,sans-serif;color:var(--muted);background:var(--card);padding:10px 12px;border-radius:10px;margin:1.5em 0 0}
+.art mark.v{background:none;color:inherit;text-decoration:underline dotted var(--accent) 2px;text-underline-offset:3px;cursor:pointer}
+.art .speaking{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:4px}
+.noq .art blockquote{display:none}
+.endnav{margin:2.6em 0 0;padding-top:1.2em;border-top:1px solid var(--line);font:14px system-ui,sans-serif;color:var(--muted);text-align:left}
+.endnav button{display:block;width:100%;text-align:left;margin-top:8px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:600 17px/1.3 var(--font);color:var(--ink)}
+.endnav small{display:block;font:13px system-ui,sans-serif;color:var(--muted);margin-bottom:2px}
+.navb{position:absolute;top:50%;z-index:4;width:44px;height:64px;margin-top:-32px;border:0;border-radius:10px;background:var(--card);opacity:0;transition:opacity .2s}
+#reader:hover .navb{opacity:.85}.navb.l{left:8px}.navb.r{right:8px}
+@media (hover:none){.navb{display:none}}
+.empty{max-width:30em;margin:18vh auto;text-align:center;color:var(--muted);padding:0 24px}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 14px}
+@keyframes sp{to{transform:rotate(1turn)}}
 
-/* ---------- article index ---------- */
-.idxhead{padding:12px 18px;border-bottom:1px solid var(--rule);display:flex;gap:10px;align-items:center;
-  position:sticky;top:0;background:var(--paper);z-index:5}
-.idxhead .back{font-size:22px;line-height:1;padding:4px 8px 4px 0}
-.idxhead .t{flex:1;min-width:0}
-.idxhead .t b{display:block;font-family:var(--disp);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.idxhead .t i{font-style:normal;font-size:11px;color:var(--muted)}
-.search{padding:10px 18px 4px}
-.search input{width:100%;padding:11px 14px;border-radius:999px;border:1px solid var(--rule);
-  background:#fff9;font-size:14px;outline:none}
-.srcgrp{margin-top:18px}
-.srcgrp h3{padding:0 18px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;
-  color:var(--press);display:flex;align-items:center;gap:10px}
-.srcgrp h3::after{content:"";flex:1;height:2px;background:var(--ink);opacity:.85}
-.art{display:block;width:100%;text-align:left;padding:13px 18px;border-bottom:1px solid var(--rule)}
-.art .kick{font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--press);margin-bottom:3px}
-.art h4{font-family:var(--disp);font-weight:600;font-size:16.5px;line-height:1.28}
-.art .by{margin-top:4px;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
-.art.read h4{color:var(--muted);font-weight:500}
-.art.read .kick{color:var(--muted)}
-.dot{width:6px;height:6px;border-radius:50%;background:var(--press);display:inline-block}
-.art.read .dot{background:transparent;border:1px solid var(--rule)}
-
-/* ---------- reader ---------- */
-#reader{position:fixed;inset:0;z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch;
-  background:var(--r-bg,#FDFBF4);color:var(--r-ink,#1D1A15)}
-.rtop{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;
-  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--r-bg,#FDFBF4);
-  border-bottom:1px solid var(--r-rule,#E4DECC);z-index:2}
-.rtop button{font-size:14px;font-weight:700;padding:6px 10px;color:var(--r-mut,#7A7160)}
-.rtop .aa{font-family:var(--disp);font-size:16px;border:1px solid var(--r-rule,#E4DECC);border-radius:999px;padding:5px 14px}
-.rbody{max-width:640px;margin:0 auto;padding:26px 22px 30px}
-.rbody .kick{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--press-2);margin-bottom:10px}
-.rbody h2{font-family:var(--disp);font-weight:700;font-size:calc(var(--fs,19px)*1.45);line-height:1.22;letter-spacing:-.01em}
-.rbody .by{margin:14px 0 0;font-size:13px;color:var(--r-mut,#7A7160);font-weight:600}
-.rbody .srcline{margin-top:4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--r-mut,#7A7160)}
-.rbody hr{border:none;border-top:3px double var(--r-rule,#E4DECC);margin:18px 0 22px}
-.prose{font-family:var(--read);font-size:var(--fs,19px);line-height:var(--lh,1.72)}
-.prose.sans{font-family:var(--ui)}
-.prose.just p{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
-.prose p{margin-bottom:1.05em}
-.prose p:first-child::first-letter{font-family:var(--disp);font-weight:700;font-size:3.1em;float:left;
-  line-height:.82;padding:.06em .1em 0 0;color:var(--press-2)}
-.rnav{display:flex;gap:10px;max-width:640px;margin:0 auto;padding:0 22px 40px}
-.rnav button{flex:1;border:1.5px solid var(--r-rule,#E4DECC);border-radius:12px;padding:13px 10px;
-  text-align:left;color:inherit}
-.rnav button b{display:block;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--r-mut,#7A7160);margin-bottom:4px}
-.rnav button span{font-family:var(--disp);font-size:13.5px;line-height:1.3;display:block}
-.rnav button:disabled{opacity:.35}
-
-/* Aa panel */
-#aaPanel{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--r-bg,#FDFBF4);color:var(--r-ink,#1D1A15);
-  border-top:1px solid var(--r-rule,#E4DECC);border-radius:18px 18px 0 0;padding:16px 18px calc(20px + env(safe-area-inset-bottom));
-  box-shadow:0 -12px 40px #0003;transform:translateY(105%);transition:transform .25s}
-#aaPanel.open{transform:none}
-.aa-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.aa-row label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--r-mut,#7A7160);width:64px}
-.aa-row input[type=range]{flex:1;accent-color:var(--press-2)}
-.seg{display:flex;flex:1;border:1.5px solid var(--r-rule,#E4DECC);border-radius:999px;overflow:hidden}
-.seg button{flex:1;padding:9px 4px;font-size:13px;font-weight:600;color:var(--r-mut,#7A7160)}
-.seg button.on{background:var(--press);color:#FBF6EA}
-.swatches{display:flex;gap:10px;flex:1}
-.sw{flex:1;height:42px;border-radius:10px;border:2px solid transparent;font-family:var(--read);font-size:15px}
-.sw.on{border-color:var(--press-2)}
-.sw[data-th=paper]{background:#FDFBF4;color:#1D1A15}
-.sw[data-th=sepia]{background:#F3E5C8;color:#46351D}
-.sw[data-th=slate]{background:#191C21;color:#D8D4CA}
-.sw[data-th=black]{background:#000;color:#B9B5AC}
-.scrim{position:fixed;inset:0;z-index:25;background:#0005}
-
-/* ---------- settings ---------- */
-.modal{position:fixed;inset:0;z-index:40;background:#000a;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 0 0;
-  padding:20px 20px calc(24px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
-.sheet h2{font-family:var(--disp);font-size:20px;margin-bottom:4px}
-.sheet .note{font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:14px}
-.field{margin-bottom:14px}
-.field label{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-.field input,.field select{width:100%;padding:12px 13px;border:1px solid var(--rule);border-radius:10px;background:#fff;font-size:14px}
-.warn{background:#FBEFEA;border:1px solid #E7C4B8;color:#7c2d12;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.55;margin-bottom:14px}
-.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:var(--paper);
-  padding:11px 18px;border-radius:999px;font-size:13px;z-index:60;box-shadow:0 8px 30px #0006}
+/* sheets */
+.backdrop{position:fixed;inset:0;background:#0007;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.backdrop.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:86vh;overflow-y:auto;background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;padding:8px max(4vw,18px) calc(var(--sb) + 22px);transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px #0004;max-width:640px;margin:0 auto;font:15px/1.45 system-ui,sans-serif}
+.sheet:not(.on){visibility:hidden;box-shadow:none;transition:transform .25s,visibility 0s .25s}
+.sheet.on{transform:none}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.sheet h2{font:700 20px/1.2 var(--font);margin:4px 0 14px;display:flex;align-items:center;gap:8px}
+.sheet h2 span{flex:1}
+.row{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line)}
+.row>label:first-child,.row>.lb{flex:0 0 7.4em;font-size:14px;color:var(--muted)}
+.row input[type=range]{flex:1;accent-color:var(--accent);height:44px}
+.row output{width:3.4em;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.seg{display:flex;flex:1;gap:4px;flex-wrap:wrap}
+.seg button{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--line);background:none;font-size:14px;padding:0 8px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fchips{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.fchips button{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:none;font-size:16px}
+.fchips button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sw{display:flex;gap:10px;flex-wrap:wrap;padding:12px 0}
+.sw button{width:44px;height:44px;border-radius:50%;border:1px solid #8885;font:600 14px Georgia,serif}
+.sw button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.sw label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.sw input[type=color]{width:44px;height:44px;border:0;padding:0;background:none;border-radius:50%}
+.tg{flex:1;display:flex;justify-content:flex-end}
+.tg input{appearance:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .2s;margin:0}
+.tg input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transition:transform .2s}
+.tg input:checked{background:var(--accent)}.tg input:checked::after{transform:translateX(18px)}
+.fld{display:block;margin:12px 0}
+.fld>span{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+.fld input:not([type=range]):not([type=checkbox]),.fld select,.fld textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px 12px;font-size:16px}
+.fld textarea{min-height:76px;-webkit-text-security:disc;font-family:ui-monospace,monospace}
+.fld small{display:block;color:var(--muted);font-size:12.5px;margin-top:5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0}
+.chk input{margin-top:3px;accent-color:var(--accent);width:18px;height:18px;flex:none}
+.sheet .acts{justify-content:flex-end;margin-top:16px}
+.ex h3{font:700 15px/1.3 system-ui,sans-serif;margin:16px 0 6px;color:var(--muted)}
+.ex ul{margin:0;padding-left:1.2em}.ex li{margin:0 0 6px}
+.ex dl{margin:0}.ex dt{font-weight:700;margin-top:10px}.ex dd{margin:2px 0 0}.ex dd i{color:var(--muted)}
+#orig{position:fixed;inset:0;z-index:35;background:#111;color:#eee;display:flex;flex-direction:column}
+#orig .h{display:flex;align-items:center;gap:4px;padding:var(--st) 6px 0;min-height:52px;font-size:14px}
+#orig .h span{flex:1}
+#orig .h .btn{min-height:36px;background:#222;border-color:#333;color:#eee;font-size:14px}
+#orig .sc{flex:1;overflow:auto}
+#orig img{display:block;width:calc(100% * var(--z,1));max-width:none;margin:0 auto 8px}
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 56px);transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:60;max-width:90vw;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 
-<!-- ================= HOME / LIBRARY ================= -->
-<div id="vHome">
-  <header class="mast">
-    <h1>ਸਾਫ਼ ਪਾਠ<small>Saaf Path · Editorial Reader</small></h1>
-    <button class="gear" id="btnSettings">⚙ Setup</button>
-  </header>
-  <div class="dateline"><span id="todayLine"></span><span>Rampura Phul Edn. · v12</span></div>
-
-  <div class="wrap">
-    <div class="drop">
-      <div class="big">Feed today's editorial PDF</div>
-      <p>Any compiled bundle — Hindu, Express, Mint, Dawn, FT… Text pages read cheap; scanned pages go through vision automatically. Headlines are kept exactly as printed.</p>
-      <button class="btn" id="btnPick">＋ Open PDF</button>
-      <input type="file" id="filePdf" accept="application/pdf" class="hide">
-    </div>
-
-    <div class="sec-label">Your Editions</div>
-    <div id="libList"></div>
+<main id="lib" class="wrap">
+  <div class="mast">
+    <div><h1>Sampadkiya</h1><p>Editorial pages, transcribed article by article</p></div>
+    <span class="sp"></span>
+    <button class="ib" id="bApp" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
+  <div class="drop" id="drop">
+    <b>Add an editorials PDF</b>
+    <span>Pick a file, drop it here, or share a PDF to Sampadkiya from any app.</span>
+    <div style="margin-top:14px"><button class="btn pri" id="bImport"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Choose PDF</button></div>
+  </div>
+  <div id="libList"></div>
+  <p class="note" id="libNote"></p>
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+</main>
+
+<main id="issue" class="wrap" hidden>
+  <div class="top"><button class="ib" id="iBack" aria-label="Library"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span class="meta">Library</span></div>
+  <h2 id="iTitle2"></h2>
+  <div class="meta" id="iMeta"></div>
+  <div class="pbar" id="iBar"><i></i></div>
+  <div class="chips" id="iChips"></div>
+  <div id="iList"></div>
+</main>
+
+<div id="reader" hidden>
+  <div id="pane"></div>
+  <button class="navb l" id="nPrev" aria-label="Previous article"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button class="navb r" id="nNext" aria-label="Next article"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+  <div class="bar" id="top">
+    <button class="ib" id="rBack" aria-label="Contents"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <span class="t" id="rTitle"></span>
+    <button class="ib" id="rEx" aria-label="Summary and vocabulary"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></button>
+    <button class="ib" id="rSpeak" aria-label="Read aloud"><svg class="i" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
+    <button class="ib" id="rOrig" aria-label="Original clipping"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 11h3M13 11h3v6h-3zM8 14h3M8 17h3"/></svg></button>
+    <button class="ib" id="rAa" aria-label="Reading settings"><svg class="i" viewBox="0 0 24 24"><path d="M3 19l5-14 5 14M4.8 14h6.4M15 19v-6.5a2.5 2.5 0 0 1 5 0V19M15 15.5h5"/></svg></button>
+  </div>
+  <div class="bar" id="bot"><div id="prog"></div><span id="cnt"></span><span class="sp"></span><span id="jobst"></span></div>
 </div>
 
-<!-- ================= PROCESSING ================= -->
-<div id="vProc" class="hide">
-  <header class="mast">
-    <h1>Press Running<small id="procName">—</small></h1>
-    <button class="gear" id="btnCancel">✕ Stop</button>
-  </header>
-  <div class="proc">
-    <div class="pressbar"><i id="barFill"></i></div>
-    <div class="stat" id="procStat">Warming up…</div>
-    <div class="sub" id="procSub">Reading the file</div>
-    <div class="costline">API spend this run ≈ <b id="costNow">$0.00</b> <span id="costInr"></span></div>
-    <div class="ticker" id="ticker"></div>
-    <button class="btn ghost" id="btnFinishEarly" style="margin-top:18px" >Finish & read what's done</button>
+<div id="orig" hidden>
+  <div class="h">
+    <button class="ib" id="oClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <span id="oTitle">Original</span>
+    <button class="btn" id="oRedo">Re-transcribe</button>
+    <button class="ib" id="oOut" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button class="ib" id="oIn" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
+  <div class="sc" id="oSc"></div>
 </div>
 
-<!-- ================= ARTICLE INDEX ================= -->
-<div id="vIndex" class="hide">
-  <div class="idxhead">
-    <button class="back" id="btnIdxBack">‹</button>
-    <div class="t"><b id="idxTitle"></b><i id="idxSub"></i></div>
-  </div>
-  <div class="search"><input id="idxSearch" type="search" placeholder="Filter headlines…"></div>
-  <div id="idxList" style="padding-bottom:60px"></div>
-</div>
+<div id="dim"></div>
+<div class="backdrop" id="bd"></div>
 
-<!-- ================= READER ================= -->
-<div id="reader" class="hide">
-  <div class="rtop">
-    <button id="btnRdBack">‹ Index</button>
-    <button class="aa" id="btnAa">Aa</button>
-  </div>
-  <div class="rbody">
-    <div class="kick" id="rdKick"></div>
-    <h2 id="rdHead"></h2>
-    <div class="by" id="rdBy"></div>
-    <div class="srcline" id="rdSrc"></div>
-    <hr>
-    <div class="prose" id="rdBody"></div>
-  </div>
-  <div class="rnav">
-    <button id="btnPrev"><b>‹ Previous</b><span id="prevTitle"></span></button>
-    <button id="btnNext"><b>Next ›</b><span id="nextTitle"></span></button>
-  </div>
-</div>
+<section class="sheet" id="shRead" aria-label="Reading settings"><div class="grab"></div><h2><span>Reading settings</span><button class="btn ghost" id="rsReset">Reset</button></h2><div id="rsBody"></div></section>
 
-<div class="scrim hide" id="scrim"></div>
-<div id="aaPanel">
-  <div class="aa-row"><label>Size</label><input type="range" id="ctlSize" min="15" max="26" step="1"></div>
-  <div class="aa-row"><label>Spacing</label><input type="range" id="ctlLh" min="1.4" max="2.1" step="0.05"></div>
-  <div class="aa-row"><label>Font</label>
-    <div class="seg">
-      <button data-font="serif" id="fSerif">Serif</button>
-      <button data-font="sans" id="fSans">Sans</button>
-      <button data-font="just" id="fJust">Justify</button>
-    </div>
-  </div>
-  <div class="aa-row"><label>Page</label>
-    <div class="swatches">
-      <button class="sw" data-th="paper">Aa</button>
-      <button class="sw" data-th="sepia">Aa</button>
-      <button class="sw" data-th="slate">Aa</button>
-      <button class="sw" data-th="black">Aa</button>
-    </div>
-  </div>
-</div>
+<section class="sheet ex" id="shEx" aria-label="Summary and vocabulary"><div class="grab"></div><h2><span>Summary &amp; words</span><button class="btn ghost sm" id="exRedo">Redo</button></h2><div id="exBody"></div></section>
 
-<!-- ================= SETTINGS ================= -->
-<div class="modal hide" id="mSettings">
-  <div class="sheet">
-    <h2>Setup</h2>
-    <p class="note">One-time. Key stays only in this phone's browser (localStorage) — never in the file, never uploaded anywhere except directly to Anthropic.</p>
-    <div class="field">
-      <label>Engine</label>
-      <select id="setModel">
-        <option value="gemini-flash-latest">Gemini Flash (auto-latest) — FREE, recommended daily</option>
-        <option value="gemini-3.5-flash">Gemini 3.5 Flash — FREE tier</option>
-        <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite — FREE, higher daily limit</option>
-        <option value="claude-haiku-4-5">Claude Haiku 4.5 — paid, ~₹40–70 per bundle</option>
-        <option value="claude-sonnet-4-6">Claude Sonnet 4.6 — paid, best quality, ~5×</option>
-      </select>
-    </div>
-    <div class="field" id="fldGKey">
-      <label>Gemini API key(s) — paste 2–3 separated by commas to beat rate limits</label>
-      <input type="password" id="setGKey" placeholder="AIza…, AIza…, AIza…">
-    </div>
-    <div class="field" id="fldAKey">
-      <label>Anthropic API key (only for Claude engines)</label>
-      <input type="password" id="setKey" placeholder="sk-ant-…">
-    </div>
-    <div class="warn">Gemini free tier = ₹0 per PDF (rate-limited to a few pages per minute, so a 40-page bundle takes ~10–15 min — start it, make chai). Claude engines are faster/paid. Processed editions are saved on the phone; reopening never costs anything.</div>
-    <button class="btn" id="btnSaveSet" style="width:100%">Save</button>
-    <button class="btn ghost" id="btnCloseSet" style="width:100%;margin-top:8px">Close</button>
-  </div>
-</div>
+<section class="sheet" id="shWord"><div class="grab"></div><h2><span id="wW"></span></h2><p id="wM" style="margin:0 0 6px;font-size:17px"></p><p id="wH" style="margin:0;color:var(--muted);font-size:17px"></p></section>
 
-<script>
-'use strict';
-/* =========================================================
-   Saaf Path — single-file editorial reader
-   Pipeline: PDF.js → per page (text layer OR page image)
-   → Claude → JSON articles → IndexedDB → reader UI
-   ========================================================= */
+<section class="sheet" id="shApp" aria-label="Settings"><div class="grab"></div><h2><span>Transcription settings</span></h2>
+  <label class="fld"><span>Gemini API key(s)</span><textarea id="cKeys" placeholder="One key per line. Several keys rotate when one is rate-limited." autocomplete="off" spellcheck="false"></textarea>
+    <small>Get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a>. Keys stay on this device and go only to Google.</small></label>
+  <label class="fld"><span>Model</span><select id="cModel">
+    <option value="gemini-3.8-flash">Gemini 3.8 Flash — accurate, good value (recommended)</option>
+    <option value="gemini-4-argon">Gemini 4 Argon — most accurate, paid keys only, ~3× cost</option>
+    <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (preview)</option>
+    <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+    <option value="custom">Custom model id…</option></select></label>
+  <label class="fld" id="cCustomW"><span>Custom model id</span><input id="cCustom" placeholder="e.g. gemini-3.9-flash" autocomplete="off"></label>
+  <div class="row"><label for="cPar">Parallel requests</label><input type="range" id="cPar" min="1" max="8" step="1"><output id="cParO"></output></div>
+  <div class="row"><label for="cVl">Word meanings in</label><select id="cVl" style="flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px"><option value="Hindi">Hindi</option><option value="Punjabi (Gurmukhi)">Punjabi</option><option value="">English only</option></select></div>
+  <p class="note" id="cStore"></p>
+  <div class="acts"><button class="btn pri" id="cDone">Done</button></div></section>
 
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+<section class="sheet" id="shImp" aria-label="Add PDF"><div class="grab"></div><h2><span>Add editorials PDF</span></h2>
+  <label class="fld"><span>Title</span><input id="iTitle" autocomplete="off"></label>
+  <div class="two"><label class="fld"><span>From page</span><input id="iFrom" type="number" min="1" inputmode="numeric"></label><label class="fld"><span>To page</span><input id="iTo" type="number" min="1" inputmode="numeric"></label></div>
+  <label class="chk"><input type="checkbox" id="iFull" checked><span><b>Also letters &amp; short items</b><br><small class="meta">Letters to the editor, "40 years ago", quotes, briefs. Untick to transcribe only editorials and opinion columns.</small></span></label>
+  <p class="meta" id="iEst"></p>
+  <div class="acts"><button class="btn" id="iCancel">Cancel</button><button class="btn pri" id="iGo">Transcribe</button></div></section>
 
-/* ---------- tiny helpers (declared first: no TDZ) ---------- */
-function $(id){ return document.getElementById(id); }
-function esc(s){ return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function toast(msg, ms){
-  var t = document.createElement('div'); t.className='toast'; t.textContent=msg;
-  document.body.appendChild(t); setTimeout(function(){ t.remove(); }, ms||2600);
-}
-function show(id){
-  ['vHome','vProc','vIndex','reader'].forEach(function(v){ $(v).classList.add('hide'); });
-  $(id).classList.remove('hide');
-  window.scrollTo(0,0);
-}
+<section class="sheet" id="shAsk"><div class="grab"></div><h2><span id="askT"></span></h2><p id="askM" style="margin:0;color:var(--muted)"></p>
+  <div class="acts"><button class="btn" id="askNo">Cancel</button><button class="btn pri" id="askYes">OK</button></div></section>
 
-/* ---------- persistent settings ---------- */
-var CFG = {
-  key: localStorage.getItem('sp_key') || '',
-  gkey: localStorage.getItem('sp_gkey') || '',
-  model: localStorage.getItem('sp_model') || 'gemini-flash-latest'
+<div id="toast" role="status"></div>
+
+<script type="module">
+{
+const PDFJS = window.PDFJS_BASE || 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/';
+const API = window.GEMINI_BASE || 'https://generativelanguage.googleapis.com/v1beta/models/';
+// list prices per 1M tokens (input, output) — conservative (after intro discounts end)
+const PRICE = {'gemini-3.8-flash':[1.5,7.5],'gemini-4-argon':[4,20],'gemini-3.1-pro-preview':[2,12],'gemini-3.6-flash':[1.5,7.5]};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const str = v => typeof v === 'string' ? v.trim() : '';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------------- settings ---------------- */
+const DEF = {fs:19,font:'literata',lh:1.62,mw:36,pad:20,align:'left',para:'space',weight:'400',theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'paper',bg:'#ffffff',ink:'#151515',dim:0,quotes:false,dropcap:true,hyph:true,rate:1,filter:'all'};
+const CDEF = {keys:'',model:'gemini-3.8-flash',custom:'',par:3,vl:'Hindi'};
+const ld = (k, d) => { try { return {...d, ...JSON.parse(localStorage.getItem(k) || '{}')}; } catch { return {...d}; } };
+let S = ld('samp.read', DEF), C = ld('samp.conf', CDEF);
+const save = () => { try { localStorage.setItem('samp.read', JSON.stringify(S)); localStorage.setItem('samp.conf', JSON.stringify(C)); } catch {} };
+const THEMES = {white:['#ffffff','#141414'],paper:['#f6f3ec','#1f1d1a'],sepia:['#f2e6cc','#4a3826'],mint:['#e4f0e6','#1d2b22'],gray:['#e2e2df','#1b1b1b'],dusk:['#2a2c33','#dddad2'],dark:['#141414','#d8d4cc'],black:['#000000','#b9b9b9'],amber:['#0a0a0a','#d6a256']};
+const FONTS = {
+  literata:['Literata','Literata:opsz,wght@7..72,300..800','serif'], merriweather:['Merriweather','Merriweather:wght@400;700','serif'],
+  lora:['Lora','Lora:wght@400..700','serif'], sourceserif:['Source Serif 4','Source+Serif+4:opsz,wght@8..60,300..800','serif'],
+  georgia:['Georgia',null,'serif'], notoserif:['Noto Serif','Noto+Serif:wght@300..800','serif'], inter:['Inter','Inter:wght@300..800','sans-serif'],
+  atkinson:['Atkinson Hyperlegible','Atkinson+Hyperlegible:wght@400;700','sans-serif'], system:['system-ui',null,'sans-serif'],
 };
-if(CFG.model.indexOf('gemini-2.') === 0){  // 2.x generation retired by Google mid-2026
-  CFG.model = 'gemini-flash-latest';
-  localStorage.setItem('sp_model', CFG.model);
-}
-function isGemini(){ return CFG.model.indexOf('gemini') === 0; }
-var READER = JSON.parse(localStorage.getItem('sp_reader') || '{}');
-READER = Object.assign({size:19, lh:1.72, font:'serif', just:true, theme:'paper'}, READER);
-function saveReader(){ localStorage.setItem('sp_reader', JSON.stringify(READER)); }
-
-/* ---------- IndexedDB ---------- */
-var DB = null;
-function openDB(){
-  return new Promise(function(res, rej){
-    var r = indexedDB.open('saafpath', 1);
-    r.onupgradeneeded = function(e){
-      e.target.result.createObjectStore('editions', {keyPath:'id'});
-    };
-    r.onsuccess = function(e){ DB = e.target.result; res(); };
-    r.onerror = function(){ rej(r.error); };
-  });
-}
-function dbPut(ed){
-  return new Promise(function(res, rej){
-    var tx = DB.transaction('editions','readwrite');
-    tx.objectStore('editions').put(ed);
-    tx.oncomplete = res; tx.onerror = function(){ rej(tx.error); };
-  });
-}
-function dbAll(){
-  return new Promise(function(res, rej){
-    var out = [];
-    var tx = DB.transaction('editions','readonly');
-    tx.objectStore('editions').openCursor().onsuccess = function(e){
-      var c = e.target.result;
-      if(c){ out.push(c.value); c.continue(); } else res(out);
-    };
-    tx.onerror = function(){ rej(tx.error); };
-  });
-}
-function dbDel(id){
-  return new Promise(function(res){
-    var tx = DB.transaction('editions','readwrite');
-    tx.objectStore('editions').delete(id);
-    tx.oncomplete = res;
-  });
+const FLABEL = {literata:'Literata',merriweather:'Merriweather',lora:'Lora',sourceserif:'Source Serif',georgia:'Georgia',notoserif:'Noto Serif',inter:'Inter',atkinson:'Atkinson',system:'System'};
+const loadedFonts = new Set();
+function loadFont(k){ const f = FONTS[k]; if (!f || !f[1] || loadedFonts.has(k)) return; loadedFonts.add(k); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f[1]}&display=swap`; document.head.appendChild(l); }
+const lum = h => { const n = parseInt(h.slice(1), 16); const c = [(n>>16)&255,(n>>8)&255,n&255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126*c[0] + .7152*c[1] + .0722*c[2]; };
+function apply(){
+  const st = document.documentElement.style;
+  const [bg, ink] = S.theme === 'custom' ? [S.bg, S.ink] : (THEMES[S.theme] || THEMES.paper);
+  const dark = lum(bg) < .3; const f = FONTS[S.font] || FONTS.literata; loadFont(S.font);
+  st.setProperty('--bg', bg); st.setProperty('--ink', ink);
+  st.setProperty('--accent', S.theme === 'amber' ? '#d6a256' : dark ? '#8cb8e6' : '#1f4e79');
+  st.setProperty('--fs', S.fs + 'px'); st.setProperty('--lh', S.lh); st.setProperty('--mw', S.mw + 'em'); st.setProperty('--pad', S.pad + 'px');
+  st.setProperty('--font', `"${f[0]}", "Noto Serif Devanagari", "Noto Sans Gurmukhi", ${f[2]}`);
+  st.setProperty('--align', S.align); st.setProperty('--hy', S.hyph ? 'auto' : 'manual'); st.setProperty('--wt', S.weight);
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  const b = document.body.classList; b.toggle('indent', S.para === 'indent'); b.toggle('dropcap', !!S.dropcap); b.toggle('noq', !S.quotes);
+  $('#dim').style.opacity = S.dim; document.querySelector('meta[name=theme-color]').content = bg;
 }
 
-/* ---------- pricing (USD per MTok in/out) ---------- */
-var PRICE = {
-  'gemini-flash-latest':   {i:0, o:0},
-  'gemini-3.5-flash':      {i:0, o:0},
-  'gemini-3.1-flash-lite': {i:0, o:0},
-  'claude-haiku-4-5':  {i:1,  o:5},
-  'claude-sonnet-4-6': {i:3, o:15}
+/* ---------------- storage ---------------- */
+let db = null; const mem = {issues:new Map(), pdfs:new Map(), pages:new Map(), arts:new Map()};
+function openDB(){ return new Promise(res => { try { const r = indexedDB.open('sampadkiya', 1); r.onupgradeneeded = () => { const d = r.result; for (const [s, k] of [['issues','id'],['pdfs','id'],['pages','k'],['arts','k']]) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath:k}); }; r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null); } catch { res(null); } }); }
+function req(store, mode, fn){ return new Promise((res, rej) => { const t = db.transaction(store, mode); const r = fn(t.objectStore(store)); let v; if (r) r.onsuccess = () => { v = r.result; }; t.oncomplete = () => res(v); t.onerror = t.onabort = () => rej(t.error); }); }
+const rng = id => IDBKeyRange.bound(id + '|', id + '|￿');
+const pk = (id, n) => id + '|' + String(n).padStart(4, '0');
+const ak = (id, n, i) => pk(id, n) + '|' + String(i).padStart(3, '0');
+const memRange = (s, id) => [...mem[s].values()].filter(v => v.k.startsWith(id + '|')).sort((a, b) => a.k < b.k ? -1 : 1);
+const DBX = {
+  put: (s, v) => db ? req(s, 'readwrite', o => o.put(v)) : (mem[s].set(v.id ?? v.k, v), Promise.resolve()),
+  get: (s, k) => db ? req(s, 'readonly', o => o.get(k)) : Promise.resolve(mem[s].get(k)),
+  all: s => db ? req(s, 'readonly', o => o.getAll()) : Promise.resolve([...mem[s].values()]),
+  del: (s, k) => db ? req(s, 'readwrite', o => o.delete(k)) : (mem[s].delete(k), Promise.resolve()),
+  range: (s, id) => db ? req(s, 'readonly', o => o.getAll(rng(id))) : Promise.resolve(memRange(s, id)),
+  keys: (s, id) => db ? req(s, 'readonly', o => o.getAllKeys(rng(id))) : Promise.resolve(memRange(s, id).map(v => v.k)),
+  delRange: (s, id) => db ? req(s, 'readwrite', o => o.delete(rng(id))) : (memRange(s, id).forEach(v => mem[s].delete(v.k)), Promise.resolve()),
 };
-var runCost = {i:0, o:0};
-function costUsd(){
-  var p = PRICE[CFG.model] || {i:0,o:0};
-  return (runCost.i/1e6)*p.i + (runCost.o/1e6)*p.o;
+
+/* ---------------- UI helpers ---------------- */
+let toastT;
+function toast(m, ms = 2800){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+let openSheet = null, askRes = null;
+function sheet(id){ closeSheet(); openSheet = $(id); openSheet.classList.add('on'); $('#bd').classList.add('on'); }
+function closeSheet(){ if (openSheet) openSheet.classList.remove('on'); openSheet = null; $('#bd').classList.remove('on'); if (askRes) { askRes(false); askRes = null; } }
+$('#bd').onclick = closeSheet;
+function ask(title, msg, yes = 'OK'){ return new Promise(res => { sheet('#shAsk'); $('#askT').textContent = title; $('#askM').textContent = msg; $('#askYes').textContent = yes; askRes = res; }); }
+$('#askYes').onclick = () => { const r = askRes; askRes = null; closeSheet(); r && r(true); };
+$('#askNo').onclick = () => closeSheet();
+let wl = null;
+async function wake(){ try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch {} }
+function unwake(){ try { wl && wl.release(); } catch {} wl = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Jobs.cur) wake(); });
+
+/* ---------------- pdf.js ---------------- */
+let L = null;
+async function lib(){ if (L) return L; L = await import(PDFJS + 'build/pdf.min.mjs'); L.GlobalWorkerOptions.workerSrc = PDFJS + 'build/pdf.worker.min.mjs'; return L; }
+const kill = d => { try { d && (d.loadingTask || d).destroy?.(); } catch {} };
+async function openPdf(blob){ const P = await lib(); const data = new Uint8Array(await blob.arrayBuffer()); return P.getDocument({data, cMapUrl:PDFJS+'cmaps/', cMapPacked:true, standardFontDataUrl:PDFJS+'standard_fonts/', wasmUrl:PDFJS+'wasm/', iccUrl:PDFJS+'iccs/', isEvalSupported:false}).promise; }
+const toBlob = (c, q = .9) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+const b64 = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.onerror = rej; f.readAsDataURL(blob); });
+let lock = Promise.resolve();
+const withLock = fn => { const p = lock.then(fn); lock = p.catch(() => {}); return p; };
+async function renderPage(page, maxW, maxH){
+  const v1 = page.getViewport({scale:1}); const scale = Math.min(3.2, maxW / v1.width, maxH / v1.height); const vp = page.getViewport({scale});
+  const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  const ctx = cv.getContext('2d', {alpha:false}); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  await page.render({canvas:cv, canvasContext:ctx, viewport:vp}).promise; return cv;
 }
-function paintCost(){
-  if(isGemini()){
-    $('costNow').textContent = '₹0 (free tier)';
-    $('costInr').textContent = '';
-    return;
+async function scaledBlob(blob, maxW, q = .85){ const bmp = await createImageBitmap(blob); const k = Math.min(1, maxW / bmp.width); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close(); const b = await toBlob(c, q); c.width = 0; return b; }
+
+/* ---------------- text layer (used only as a spelling reference) ---------------- */
+function buildLines(items, vp){
+  const T = L.Util.transform, spans = [], seen = new Set();
+  for (const it of items) {
+    if (!it.str || !it.str.trim()) continue;
+    const m = T(vp.transform, it.transform); const fs = Math.hypot(m[2], m[3]); if (fs < 2.5) continue;
+    if (Math.abs(m[1]) > .15 * Math.abs(m[0]) || m[0] <= 0) continue;
+    const x = m[4], y = m[5], w = Math.max(it.width || 0, it.str.length * fs * .3);
+    const key = Math.round(x) + '|' + Math.round(y) + '|' + it.str; if (seen.has(key)) continue; seen.add(key);
+    spans.push({x0:x, x1:x + w, y, fs, s:it.str});
   }
-  var u = costUsd();
-  $('costNow').textContent = '$' + u.toFixed(3);
-  $('costInr').textContent = '(≈ ₹' + Math.round(u*88) + ')';
+  spans.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  const rows = [];
+  for (const s of spans) { let row = null; for (let i = rows.length - 1; i >= 0 && i >= rows.length - 8; i--) if (Math.abs(rows[i].y - s.y) < .38 * Math.min(rows[i].fs, s.fs)) { row = rows[i]; break; } if (row) row.sp.push(s); else rows.push({y:s.y, fs:s.fs, sp:[s]}); }
+  rows.forEach(r => r.sp.sort((a, b) => a.x0 - b.x0));
+  const gutter = (ri, m, f) => { let tot = 0, cov = 0; for (let j = Math.max(0, ri - 30); j < Math.min(rows.length, ri + 31); j++) { if (j === ri || Math.abs(rows[j].y - rows[ri].y) > 14 * f) continue; tot++; if (rows[j].sp.some(q => q.x0 < m - 1 && q.x1 > m + 1)) cov++; } return tot < 3 || cov / tot < .18; };
+  const lines = [];
+  rows.forEach((r, ri) => { let cur = null;
+    for (const s of r.sp) {
+      if (cur) { const gap = s.x0 - cur.x1, f = Math.max(cur.fs, s.fs); if (gap > 3 * f || gap < -.6 * f || f / Math.min(cur.fs, s.fs) > 1.45 || (gap > .5 * f && gutter(ri, (cur.x1 + s.x0) / 2, f))) { lines.push(cur); cur = null; } }
+      if (!cur) { cur = {x0:s.x0, x1:s.x1, y:s.y, t:s.s, fs:s.fs, fw:s.fs * s.s.length, n:s.s.length}; continue; }
+      if (s.x0 - cur.x1 > .12 * s.fs && !/\s$/.test(cur.t) && !/^\s/.test(s.s)) cur.t += ' ';
+      cur.t += s.s; cur.x1 = Math.max(cur.x1, s.x1); cur.fw += s.fs * s.s.length; cur.n += s.s.length; cur.fs = cur.fw / cur.n;
+    }
+    if (cur) lines.push(cur); });
+  for (const l of lines) { l.t = l.t.replace(/\s+/g, ' ').trim(); l.top = l.y - l.fs * .8; l.bot = l.y + l.fs * .22; }
+  return lines.filter(l => l.t);
+}
+function buildBlocks(lines){
+  lines = lines.slice().sort((a, b) => a.top - b.top || a.x0 - b.x0); const blocks = [];
+  for (const l of lines) {
+    let best = null, bl = 1e9;
+    for (const b of blocks) { const p = b.lines[b.lines.length - 1];
+      if (Math.max(p.fs, l.fs) / Math.min(p.fs, l.fs) > 1.12) continue;
+      const lead = l.y - p.y; if (lead < .55 * l.fs || lead > 1.95 * l.fs) continue;
+      if (b.lead && lead > b.lead * 1.6 + .5) continue;
+      const ov = Math.min(p.x1, l.x1) - Math.max(p.x0, l.x0); if (ov < .5 * Math.min(p.x1 - p.x0, l.x1 - l.x0)) continue;
+      if ((l.x1 - l.x0) > (b.x1 - b.x0) * 1.35 && b.lines.length > 1) continue;
+      if (lead < bl) { bl = lead; best = b; } }
+    if (best) { best.lead = best.lead ? Math.min(best.lead, bl) : bl; best.lines.push(l); best.x0 = Math.min(best.x0, l.x0); best.x1 = Math.max(best.x1, l.x1); best.bot = l.bot; }
+    else blocks.push({lines:[l], x0:l.x0, x1:l.x1, top:l.top, bot:l.bot, lead:0});
+  }
+  for (const b of blocks) { let fw = 0, n = 0; for (const l of b.lines) { fw += l.fs * l.t.length; n += l.t.length; } b.fs = fw / n; b.text = b.lines.map(l => l.t).join('\n'); }
+  return blocks;
+}
+function cut(items, a, b, min){ const s = items.slice().sort((p, q) => p[a] - q[a]); let reach = s[0][b], best = -1, bg = min; for (let i = 1; i < s.length; i++) { const g = s[i][a] - reach; if (g > bg) { bg = g; best = i; } reach = Math.max(reach, s[i][b]); } return best < 0 ? null : {g:bg, parts:[s.slice(0, best), s.slice(best)]}; }
+function xyOrder(items, fs, d = 0){ if (items.length <= 1 || d > 60) return items.slice(); const h = cut(items, 'top', 'bot', .3 * fs), v = cut(items, 'x0', 'x1', .4 * fs); const pick = h && (h.g > 1.1 * fs || !v) ? h : v || h; if (!pick) return items.slice().sort((p, q) => p.top - q.top || p.x0 - q.x0); return [...xyOrder(pick.parts[0], fs, d + 1), ...xyOrder(pick.parts[1], fs, d + 1)]; }
+const STOP = new Set('the of and to in a is that for it on as with was by be this are at from or an his her has have not but which their its they were will would been can more also who than'.split(' '));
+function textInfo(tc, vp){
+  const all = tc.items.map(i => i.str || '').join(' ');
+  const chars = all.replace(/\s/g, '').length;
+  let bad = 0, letters = 0; for (const ch of all) { const c = ch.codePointAt(0); if (c === 0xFFFD || (c < 32 && !/\s/.test(ch)) || (c >= 0xE000 && c <= 0xF8FF)) bad++; else if (/\p{L}/u.test(ch)) letters++; }
+  const toks = all.toLowerCase().match(/\p{L}+/gu) || []; const stop = toks.filter(t => STOP.has(t)).length;
+  const good = chars > 300 && bad / chars < .01 && letters / chars > .6 && toks.length > 50 && stop / toks.length > .06;
+  return {good, chars, lines: good ? buildLines(tc.items, vp) : []};
+}
+function refText(pg, boxes){
+  const W = pg.pw, H = pg.ph, pad = 6;
+  const R = boxes.map(([y0, x0, y1, x1]) => [y0 / 1000 * H - pad, x0 / 1000 * W - pad, y1 / 1000 * H + pad, x1 / 1000 * W + pad]);
+  const inBox = l => { const cx = (l.x0 + l.x1) / 2, cy = (l.top + l.bot) / 2; return R.some(([y0, x0, y1, x1]) => cx > x0 && cx < x1 && cy > y0 && cy < y1); };
+  const lines = pg.text.lines.filter(inBox); if (!lines.length) return '';
+  const B = buildBlocks(lines); const fs = B.map(b => b.fs).sort((a, b) => a - b)[B.length >> 1] || 9;
+  return xyOrder(B, fs).map(b => b.text).join('\n\n').slice(0, 60000);
 }
 
-/* ---------- Claude call (direct browser, key in localStorage) ---------- */
-var EXTRACT_SYS =
-"You convert one newspaper editorial/op-ed page (given as raw extracted text or an image) into structured articles for a personal mobile reader. Return ONLY valid JSON, no markdown fences, shaped as:\n" +
-'{"source":"<newspaper name if identifiable, else Unknown>","articles":[{"headline":"","kicker":"","byline":"","body":"","continuationOf":""}]}\n' +
-"Rules:\n" +
-"1. HEADLINE VERBATIM. Copy each headline exactly as printed — same words, same capitalisation. Never rewrite, shorten, or 'improve' it.\n" +
-"2. This is an EDITORIAL/OPINION compilation. Include EVERY editorial, op-ed, column, analysis piece, explainer, interview or discussion feature, book review, obituary/tribute and archival piece on the page — not a selection. Group all reader letters into ONE article headlined exactly as the section is titled (e.g. Letters to the Editor), separating letters with blank lines and keeping each signature. If a page happens to carry only straight news articles, still extract them rather than returning nothing.\n" +
-"3. Skip only non-article furniture: mastheads, ads, crosswords, sudoku, quizzes, weather/forecast tables, calendars, stock tickers, photo captions, page numbers, promo boxes.\n" +
-"4. body = full article text, paragraphs separated by \\n\\n. Reconstruct correct column reading order. Merge words broken by line-end hyphens. Repair missing ligatures common in these PDFs: aected→affected, rst→first, signicant→significant, oer→offer, inuence→influence, ecient→efficient etc. If the input is OCR output it may contain recognition errors — silently correct the obvious ones. Do not summarise, do not omit paragraphs, do not add anything.\n" +
-"5. kicker = small label above the headline (EDITORIAL, OPINION, PARLEY, EXPLAINER…) if present, else empty. byline = author and role line if present, else empty.\n" +
-"6. If a block is only the continuation of an article that began on another page (e.g. 'FROM PAGE 10'), set continuationOf to that article's headline (as printed in the jump line if given), headline may be empty, and put the continuation text in body.\n" +
-"7. If the page has no articles (pure ads/covers), return {\"source\":\"\",\"articles\":[]}.";
+/* ---------------- Gemini ---------------- */
+let kIdx = 0, okCount = 0; const cool = new Map();
+function keys(){ return C.keys.split(/[\s,;]+/).map(s => s.trim()).filter(s => s.length > 20); }
+function model(){ return C.model === 'custom' ? (C.custom.trim() || 'gemini-3.8-flash') : C.model; }
+function parseJSON(t){ t = t.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, ''); try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('Bad JSON from model'); } }
+async function gemini(parts, maxOut, level = 'low', mdl = model()){
+  const ks = keys(); if (!ks.length) throw Object.assign(new Error('Add a Gemini API key in settings'), {fatal:true});
+  let last, netFails = 0, think = /^gemini-[34]/.test(mdl) && !/lite/.test(mdl);
+  for (let at = 0; at < 7; at++) {
+    let key = null;
+    for (let j = 0; j < ks.length; j++) { const k = ks[(kIdx + j) % ks.length]; if ((cool.get(k) || 0) < Date.now()) { key = k; kIdx = (kIdx + j + 1) % ks.length; break; } }
+    if (!key) { await sleep(Math.max(800, Math.min(...ks.map(k => cool.get(k) || 0)) - Date.now())); continue; }
+    let r;
+    try {
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 300000);
+      r = await fetch(API + encodeURIComponent(mdl) + ':generateContent?key=' + encodeURIComponent(key), {method:'POST', headers:{'content-type':'application/json'}, signal:ac.signal,
+        body:JSON.stringify({contents:[{role:'user', parts}], generationConfig:{responseMimeType:'application/json', maxOutputTokens:maxOut, ...(think ? {thinkingConfig:{thinkingLevel:level}} : {})}})});
+      clearTimeout(to);
+    } catch (e) { last = e; netFails++; if (netFails >= 3 && !okCount) throw Object.assign(new Error("Can't reach Gemini from here (offline or blocked)"), {fatal:true}); await sleep(1500 * (at + 1)); continue; }
+    if (r.status === 429 || r.status >= 500) { cool.set(key, Date.now() + (r.status === 429 ? 15000 * (at + 1) : 4000)); last = new Error('Gemini busy (' + r.status + ')'); continue; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok && think && r.status === 400 && /think/i.test(j.error?.message || '')) { think = false; continue; }
+    if (!r.ok) throw Object.assign(new Error(j.error?.message || 'HTTP ' + r.status), {fatal:[400, 401, 403, 404].includes(r.status)});
+    const cand = j.candidates?.[0]; const txt = (cand?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    const u = j.usageMetadata || {};
+    try { const js = parseJSON(txt); okCount++; return {js, tin:u.promptTokenCount || 0, tout:(u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)}; }
+    catch (e) { last = e; if (cand?.finishReason === 'MAX_TOKENS') maxOut = Math.min(maxOut * 2, 65000); }
+  }
+  throw last || new Error('Gemini failed');
+}
 
-function claude(content, maxTok){
-  return fetch('https://api.anthropic.com/v1/messages', {
-    method:'POST',
-    headers:{
-      'content-type':'application/json',
-      'x-api-key': CFG.key,
-      'anthropic-version':'2023-06-01',
-      'anthropic-dangerous-direct-browser-access':'true'
-    },
-    body: JSON.stringify({
-      model: CFG.model,
-      max_tokens: maxTok || 8000,
-      system: EXTRACT_SYS,
-      messages:[{role:'user', content: content}]
-    })
-  }).then(function(r){
-    if(r.status === 429 || r.status === 529) throw {retry:true, status:r.status};
-    if(!r.ok) return r.text().then(function(t){ throw new Error('API '+r.status+': '+t.slice(0,180)); });
-    return r.json();
-  }).then(function(j){
-    return {
-      text: (j.content||[]).filter(function(b){return b.type==='text';})
-              .map(function(b){return b.text;}).join(''),
-      inTok: j.usage ? j.usage.input_tokens||0 : 0,
-      outTok: j.usage ? j.usage.output_tokens||0 : 0,
-      cut: j.stop_reason === 'max_tokens'
-    };
-  });
+const P_LAYOUT = `You are the layout reader for a scanned or digital NEWSPAPER page (usually an editorial / opinion page). Map every piece of reading text on it.
+
+Return only JSON:
+{"paper":"The Hindu","date":"Saturday, November 28, 2026","page":"opinion","articles":[{"kind":"editorial","title":"Fair play","author":"","boxes":[[120,40,610,330]]}]}
+
+paper: the newspaper's name as printed in the masthead or folio ("" if none). date: as printed. page: opinion | news | cover | ad | other.
+articles: every separate piece, in the order a reader meets them (left to right, top to bottom, following the page's design).
+ kind: editorial (unsigned leader written by the paper) | oped (signed column, analysis, interview, guest essay) | letters (the whole letters-to-the-editor block, as ONE item) | brief (short items: quote of the day, "40/50 years ago", "other voices", news-in-brief, short boxes) | other.
+ title: the main headline exactly as printed. author: as printed, or "".
+ boxes: [ymin,xmin,ymax,xmax] on a 0-1000 scale of THIS image, tightly covering that piece's headline, standfirst, byline, all body columns and the author's note, and nothing from neighbouring pieces. If the piece is not a single rectangle (it wraps around another piece or a big photo), give 2-4 rectangles that together cover it exactly. Be precise: these boxes are used to cut the article out at high resolution.
+Skip: mastheads, page furniture, advertisements, indexes, weather, puzzles, photos and graphics without their own text.
+Cover pages, divider images and full-page ads: "articles":[].`;
+
+function pArticle(a, pr, ref){
+  return `You are transcribing ONE article from a newspaper clipping for a reading app. Accuracy is everything: the reader will rely on every word.
+Target: ${a.kind === 'letters' ? 'the letters-to-the-editor block' : `"${a.title}"`}${a.author ? ' by ' + a.author : ''}${pr.paper ? ', ' + pr.paper : ''}.
+It is the text inside the RED outlined area(s) of the image. Text outside the red outline belongs to other articles: ignore it, even if it touches the edge.
+${ref ? `
+REFERENCE TEXT: the PDF's own text layer for this area. Its spelling, numbers and punctuation are exact, but line order may be jumbled and it may include bits of neighbouring articles or ads. Use it to get every word exactly right; use the image for order and structure.
+<<<
+${ref}
+>>>
+` : ''}
+Return only JSON:
+{"kicker":"","title":"","dek":"","author":"","blocks":[{"t":"p","x":"First paragraph…"}],"author_note":"","complete":true}
+
+- Transcribe verbatim, every paragraph, in reading order (column by column, following the layout). Never summarise, shorten, paraphrase, correct or modernise. Keep original spelling, numbers, currency signs and quotation marks.
+- Join words split only by a line-end hyphen ("con-" + "sider" → "consider"); keep real hyphenated words. A drop-cap letter joins the word it begins.
+- One block per printed paragraph. t = p (paragraph) | sub (subheading inside the article) | q (pull quote that repeats a line of the body) | cap (photo caption) | sign (a letter writer's name and town).
+- Letters block: each letter's headline as sub, its paragraphs as p, the writer as sign.
+- kicker: small label above the headline (section/column name), if any. dek: the standfirst under the headline, if any. author_note: the line about the writer (e.g. "The writer is a former ambassador"), if any.
+- complete: false only if the article visibly continues beyond the clipping ("Continued on page 8") or is cut off.`;
 }
-var gkRot = 0, gkLast = 0, gkDead = {};
-function gkeys(){
-  return CFG.gkey.split(',').map(function(k){return k.trim();}).filter(Boolean);
+
+const ROLES = new Set(['p','sub','q','cap','sign']);
+function normArt(js){
+  const blocks = [];
+  for (const b of (Array.isArray(js.blocks) ? js.blocks : [])) {
+    let t = String(b.t || b.type || 'p').toLowerCase(); if (!ROLES.has(t)) t = t.startsWith('sub') || t === 'heading' ? 'sub' : t.startsWith('quot') ? 'q' : t.startsWith('cap') ? 'cap' : 'p';
+    const x = str(b.x ?? b.text); if (!x) continue;
+    if (t === 'p') x.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).forEach(s => blocks.push({t, x:s}));
+    else blocks.push({t, x:x.replace(/\s*\n\s*/g, ' ')});
+  }
+  return {kicker:str(js.kicker), title:str(js.title), dek:str(js.dek), author:str(js.author), note:str(js.author_note), blocks, complete:js.complete !== false};
 }
-function liveGkeys(){
-  return gkeys().filter(function(k){ return !gkDead[k]; });
+const toks = s => s.toLowerCase().normalize('NFKC').replace(/[’‘]/g, "'").match(/[\p{L}\p{N}]+/gu) || [];
+function overlap(art, ref){ const R = new Set(toks(ref)); const w = toks([art.title, art.dek, ...art.blocks.map(b => b.x)].join(' ')).filter(t => t.length > 2); if (w.length < 20) return 1; return w.filter(t => R.has(t)).length / w.length; }
+const KINDS = ['editorial','oped','letters','brief','other'];
+const normKind = k => { k = String(k || '').toLowerCase().replace(/[^a-z]/g, ''); return KINDS.includes(k) ? k : k.includes('letter') ? 'letters' : k.includes('op') || k.includes('column') ? 'oped' : k.includes('edit') ? 'editorial' : k.includes('brief') ? 'brief' : 'other'; };
+function normBoxes(bx){
+  if (!Array.isArray(bx)) return []; if (bx.length === 4 && bx.every(v => typeof v === 'number')) bx = [bx];
+  return bx.filter(b => Array.isArray(b) && b.length === 4).map(b => b.map(Number)).map(([y0, x0, y1, x1]) => [clamp(Math.min(y0, y1), 0, 1000), clamp(Math.min(x0, x1), 0, 1000), clamp(Math.max(y0, y1), 0, 1000), clamp(Math.max(x0, x1), 0, 1000)]).filter(([y0, x0, y1, x1]) => y1 - y0 > 8 && x1 - x0 > 8).slice(0, 6);
 }
-function gemini(content, maxTok, override){
-  var keys = liveGkeys();
-  if(!keys.length) return Promise.reject(new Error('No working Gemini key — check Setup'));
-  var key = keys[gkRot % keys.length]; gkRot++;
-  var model = override || CFG.model;
-  // proactive pacing: keep a minimum gap between calls, shared across keys
-  var gap = Math.max(0, Math.ceil(6500 / keys.length) - (Date.now() - gkLast));
-  return new Promise(function(res){ setTimeout(res, gap); }).then(function(){
-    gkLast = Date.now();
-    var parts = content.map(function(b){
-      if(b.type === 'image') return {inline_data:{mime_type:b.source.media_type, data:b.source.data}};
-      return {text: b.text};
-    });
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-              model + ':generateContent?key=' + encodeURIComponent(key);
-    return fetch(url, {
-      method:'POST',
-      headers:{'content-type':'application/json'},
-      body: JSON.stringify({
-        system_instruction:{parts:[{text: EXTRACT_SYS}]},
-        contents:[{role:'user', parts: parts}],
-        generationConfig:{maxOutputTokens: maxTok || (model.indexOf('lite') > -1 ? 8192 : 32768), responseMimeType:'application/json'}
-      })
-    });
-  }).then(function(r){
-    if(r.status === 429 || r.status === 503) throw {retry:true, status:r.status};
-    if(r.status === 400 || r.status === 403){
-      return r.text().then(function(t){
-        if(/api key|credential|permission denied/i.test(t)){
-          gkDead[key] = true;
-          tick('🔑 Key ending …' + key.slice(-4) + ' rejected — dropped from rotation');
-          if(liveGkeys().length) throw {retry:true, immediate:true};
-          throw new Error('All Gemini keys rejected — re-check them in Setup');
+
+/* ---------------- page renders (cached) ---------------- */
+async function renderHi(pdf, n){
+  const page = await pdf.getPage(n);
+  try {
+    const v1 = page.getViewport({scale:1});
+    const cv = await renderPage(page, 2400, 4200); const blob = await toBlob(cv, .92); const W = cv.width, H = cv.height; cv.width = 0;
+    const text = textInfo(await page.getTextContent(), v1);
+    return {blob, W, H, pw:v1.width, ph:v1.height, text};
+  } finally { page.cleanup(); }
+}
+function pageGetter(pdf){
+  const cache = new Map();
+  return n => { if (cache.has(n)) return cache.get(n); const p = withLock(() => renderHi(pdf, n)); cache.set(n, p); p.catch(() => cache.delete(n)); while (cache.size > 4) cache.delete(cache.keys().next().value); return p; };
+}
+async function cropArt(pg, boxes, outline = true, maxSide = 3400){
+  const bmp = await createImageBitmap(pg.blob); const W = bmp.width, H = bmp.height, pad = .012;
+  let y0 = 1, x0 = 1, y1 = 0, x1 = 0; for (const b of boxes) { y0 = Math.min(y0, b[0] / 1000); x0 = Math.min(x0, b[1] / 1000); y1 = Math.max(y1, b[2] / 1000); x1 = Math.max(x1, b[3] / 1000); }
+  y0 = clamp(y0 - pad, 0, 1); x0 = clamp(x0 - pad, 0, 1); y1 = clamp(y1 + pad, 0, 1); x1 = clamp(x1 + pad, 0, 1);
+  const sx = x0 * W, sy = y0 * H, sw = (x1 - x0) * W, sh = (y1 - y0) * H, k = Math.min(1, maxSide / Math.max(sw, sh));
+  const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  const ctx = c.getContext('2d'); ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height); bmp.close();
+  if (outline) { ctx.strokeStyle = 'rgba(225,0,0,.9)'; ctx.lineWidth = Math.max(3, c.width / 350); const o = ctx.lineWidth + 3;
+    for (const b of boxes) { const rx = (b[1] / 1000 * W - sx) * k - o, ry = (b[0] / 1000 * H - sy) * k - o, rw = (b[3] - b[1]) / 1000 * W * k + 2 * o, rh = (b[2] - b[0]) / 1000 * H * k + 2 * o; ctx.strokeRect(rx, ry, rw, rh); } }
+  const blob = await toBlob(c, .9); c.width = 0; return blob;
+}
+
+/* ---------------- jobs ---------------- */
+const Jobs = {cur:null, q:[]};
+function enqueue(id){ if (Jobs.cur?.id === id || Jobs.q.includes(id)) return; Jobs.q.push(id); pump(); }
+async function pump(){
+  if (Jobs.cur || !Jobs.q.length) return; const ctl = {id:Jobs.q.shift(), stop:false}; Jobs.cur = ctl;
+  try { await runJob(ctl); } catch (e) { console.error(e); toast(String(e.message || e), 5000); }
+  Jobs.cur = null; if (!Jobs.q.length) unwake(); refresh(ctl.id, true); pump();
+}
+function stopJob(id){ if (Jobs.cur?.id === id) Jobs.cur.stop = true; Jobs.q = Jobs.q.filter(x => x !== id); }
+const running = id => Jobs.cur?.id === id || Jobs.q.includes(id);
+const wanted = (iss, a) => iss.full || a.kind === 'editorial' || a.kind === 'oped' || a.kind === 'other';
+async function runJob(ctl){
+  const id = ctl.id, iss = await DBX.get('issues', id); if (!iss) return;
+  const pb = await DBX.get('pdfs', id); if (!pb) { iss.err = 'PDF missing'; await DBX.put('issues', iss); return; }
+  iss.err = ''; iss.paused = false; await DBX.put('issues', iss);
+  const pages = new Map((await DBX.range('pages', id)).map(p => [p.n, p])); const done = new Set(await DBX.keys('arts', id));
+  const tasks = [];
+  for (let n = iss.from; n <= iss.to; n++) { const p = pages.get(n); if (!p) tasks.push({n, i:-1}); else p.arts.forEach((a, i) => { if (wanted(iss, a) && !done.has(ak(id, n, i))) tasks.push({n, i}); }); }
+  if (!tasks.length) return;
+  await wake(); const pdf = await openPdf(pb.blob); const getPg = pageGetter(pdf);
+  const pick = () => { if (!tasks.length) return null; let b = 0; for (let k = 1; k < tasks.length; k++) if (tasks[k].n < tasks[b].n || (tasks[k].n === tasks[b].n && tasks[k].i < tasks[b].i)) b = k; return tasks.splice(b, 1)[0]; };
+  let active = 0, fatal = null; const mdl = model(); iss.model = mdl;
+  const count = r => { iss.tin = (iss.tin || 0) + (r.tin || 0); iss.tout = (iss.tout || 0) + (r.tout || 0); };
+  const work = async () => {
+    while (!ctl.stop && !fatal) {
+      const t = pick(); if (!t) { if (!active) return; await sleep(250); continue; }
+      active++;
+      try {
+        if (t.i < 0) {
+          const rec = await doLayout(getPg, id, t.n, mdl); count(rec); pages.set(t.n, rec); await DBX.put('pages', rec);
+          rec.arts.forEach((a, i) => { if (wanted(iss, a)) tasks.push({n:t.n, i}); });
+        } else {
+          const rec = await doArticle(getPg, id, pages.get(t.n), t.i, mdl); count(rec); await DBX.put('arts', rec);
         }
-        throw new Error('Gemini ' + r.status + ': ' + t.slice(0,160));
-      });
+      } catch (e) {
+        if (e.fatal) { fatal = e; tasks.push(t); }
+        else { console.warn(t, e); const msg = String(e.message || e);
+          if (t.i < 0) { const rec = {k:pk(id, t.n), n:t.n, paper:'', date:'', arts:[], err:msg}; pages.set(t.n, rec); await DBX.put('pages', rec); }
+          else { const pr = pages.get(t.n), a = pr.arts[t.i]; await DBX.put('arts', {k:ak(id, t.n, t.i), n:t.n, i:t.i, paper:pr.paper, kind:a.kind, title:a.title, author:a.author, err:msg, blocks:[]}); } }
+      } finally { active--; }
+      await DBX.put('issues', iss); refresh(id);
     }
-    if(r.status === 404){
-      throw new Error('This Gemini model was retired by Google — open Setup and pick "Gemini Flash (auto-latest)"');
-    }
-    if(!r.ok) return r.text().then(function(t){ throw new Error('Gemini '+r.status+': '+t.slice(0,180)); });
-    return r.json();
-  }).then(function(j){
-    var c = j.candidates && j.candidates[0];
-    var txt = c && c.content && c.content.parts ?
-      c.content.parts.map(function(p){return p.text||'';}).join('') : '';
-    var u = j.usageMetadata || {};
-    return {text: txt, inTok: u.promptTokenCount||0, outTok: u.candidatesTokenCount||0,
-            cut: !!(c && c.finishReason === 'MAX_TOKENS')};
-  });
-}
-function callModel(content, maxTok, override){
-  return isGemini() ? gemini(content, maxTok, override) : claude(content, maxTok);
-}
-function transient(e){
-  return !!(e && (e.retry || e.name === 'TypeError' || /failed to fetch|network/i.test(e.message||'')));
-}
-function claudeWithRetry(content, maxTok, tries, override){
-  tries = tries || 0;
-  return callModel(content, maxTok, override).catch(function(e){
-    if(transient(e) && tries < 5){
-      var wait = (e && e.immediate) ? 300 : (isGemini() ? 5000 : 2500) * Math.pow(1.8, tries);
-      if(!(e && e.immediate)){
-        tick(e && e.retry ? '⏳ Rate-limited, waiting ' + Math.round(wait/1000) + 's…'
-                          : '📶 Network dropped, retrying in ' + Math.round(wait/1000) + 's…');
-      }
-      return new Promise(function(res){ setTimeout(res, wait); })
-        .then(function(){ return claudeWithRetry(content, maxTok, tries+1, override); });
-    }
-    throw e;
-  });
-}
-function parseArticleJson(raw){
-  var s = (raw||'').trim().replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'');
-  try { return JSON.parse(s); } catch(e){}
-  // salvage: cut back to last complete article object, close the JSON
-  var cut = s.lastIndexOf('},');
-  if(cut > -1){
-    try { return JSON.parse(s.slice(0, cut+1) + ']}'); } catch(e){}
-  }
-  var start = s.indexOf('{');
-  if(start > -1){ try { return JSON.parse(s.slice(start)); } catch(e){} }
-  return null;
-}
-
-/* ---------- PDF page → text or image ---------- */
-function pageText(page){
-  return page.getTextContent().then(function(tc){
-    var out = '', lastY = null;
-    tc.items.forEach(function(it){
-      if(!it.str) return;
-      var y = it.transform ? it.transform[5] : 0;
-      if(lastY !== null && Math.abs(y - lastY) > 4) out += '\n';
-      else if(out && !out.endsWith('\n')) out += ' ';
-      out += it.str;
-      lastY = y;
-    });
-    return out.trim();
-  });
-}
-function renderPage(page, longSide){
-  var vp1 = page.getViewport({scale:1});
-  var scale = Math.min((longSide || 1800) / Math.max(vp1.width, vp1.height), 4);
-  var vp = page.getViewport({scale: scale});
-  var cv = document.createElement('canvas');
-  cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
-  var ctx = cv.getContext('2d');
-  return page.render({canvasContext:ctx, viewport:vp}).promise.then(function(){
-    var dataUrl = cv.toDataURL('image/jpeg', 0.78);
-    cv.width = cv.height = 0;
-    return {dataUrl: dataUrl, b64: dataUrl.split(',')[1]};
-  });
-}
-/* free, unlimited, on-phone OCR (Tesseract) — makes scans cheap text calls */
-var ocrWorker = null, ocrLoading = null;
-function withTimeout(promise, ms, label){
-  return Promise.race([
-    promise,
-    new Promise(function(_, rej){ setTimeout(function(){ rej(new Error(label)); }, ms); })
-  ]);
-}
-function resetOcr(){
-  try { if(ocrWorker && ocrWorker.terminate) ocrWorker.terminate(); } catch(_){}
-  ocrWorker = null; ocrLoading = null;
-}
-function getOcrWorker(){
-  if(ocrWorker) return Promise.resolve(ocrWorker);
-  if(ocrLoading) return ocrLoading;
-  if(typeof Tesseract === 'undefined') return Promise.reject(new Error('no-ocr'));
-  ocrLoading = withTimeout(Tesseract.createWorker('eng'), 30000, 'ocr-load-timeout')
-    .then(function(w){ ocrWorker = w; return w; })
-    .catch(function(e){ ocrLoading = null; throw e; });
-  return ocrLoading;
-}
-function ocrText(dataUrl){
-  return getOcrWorker().then(function(w){
-    return withTimeout(w.recognize(dataUrl), 75000, 'ocr-timeout');
-  }).then(function(res){
-    return {text:(res.data.text||'').trim(), conf: res.data.confidence||0};
-  }).catch(function(e){
-    if(e && (e.message === 'ocr-timeout' || e.message === 'ocr-load-timeout')) resetOcr();
-    throw e;
-  });
-}
-/* one extraction incl. auto-continuation when output got truncated */
-function extractContent(content, pageNo, override){
-  return claudeWithRetry(content, null, 0, override).then(function(resp){
-    runCost.i += resp.inTok; runCost.o += resp.outTok;
-    var data = parseArticleJson(resp.text) || {source:'', articles:[]};
-    data.articles = data.articles || [];
-    if(!data.articles.length){
-      var totalTxt = content.filter(function(b){return b.type==='text';})
-                            .map(function(b){return b.text;}).join('');
-      data._raw = (resp.text||'').slice(0,140);
-      if(totalTxt.length > 3000){
-        tick('p.' + pageNo + ' — model returned none for a full page, nudging once…');
-        var follow2 = content.concat([{type:'text', text:
-          'Your previous reply contained zero articles. That is incorrect — this page clearly contains editorial/opinion content. Extract every article now, strictly following the rules, and return the JSON.'}]);
-        return claudeWithRetry(follow2, null, 0, override).then(function(r2){
-          runCost.i += r2.inTok; runCost.o += r2.outTok;
-          var d2 = parseArticleJson(r2.text);
-          if(d2 && d2.articles && d2.articles.length) return d2;
-          data._raw = (r2.text||resp.text||'').slice(0,140);
-          return data;
-        }).catch(function(){ return data; });
-      }
-      return data;
-    }
-    if(resp.cut && data.articles.length){
-      tick('p.' + pageNo + ' — long page, fetching the remaining articles…');
-      var heads = data.articles.map(function(a){return a.headline||'';}).filter(Boolean);
-      var follow = content.concat([{type:'text', text:
-        'Your previous output was cut off. You already returned these articles: ' +
-        JSON.stringify(heads) +
-        '. Now return ONLY the remaining articles from this same page, same JSON schema. ' +
-        'If none remain, return {"source":"","articles":[]}.'}]);
-      return claudeWithRetry(follow, null, 0, override).then(function(r2){
-        runCost.i += r2.inTok; runCost.o += r2.outTok;
-        var d2 = parseArticleJson(r2.text);
-        if(d2 && d2.articles) data.articles = data.articles.concat(d2.articles);
-        return data;
-      }).catch(function(){ return data; });
-    }
-    return data;
-  });
-}
-
-/* ---------- processing run ---------- */
-var RUN = { cancel:false, edition:null };
-function tick(html){
-  var t = $('ticker');
-  t.insertAdjacentHTML('afterbegin', '<div>' + html + '</div>');
-  while(t.children.length > 60) t.lastChild.remove();
-}
-
-function processPdf(file){
-  if(isGemini() ? !CFG.gkey : !CFG.key){
-    openSettings();
-    toast(isGemini() ? 'Add your free Gemini key first' : 'Add your Anthropic key first');
-    return;
-  }
-  runCost = {i:0, o:0}; paintCost();
-  RUN.cancel = false;
-  var id = Date.now().toString(36);
-  RUN.edition = {
-    id: id,
-    name: file.name.replace(/\.pdf$/i,''),
-    createdAt: Date.now(),
-    pages: 0,
-    done: 0,
-    articles: [],
-    cost: 0
   };
-  $('procName').textContent = RUN.edition.name;
-  $('procStat').textContent = 'Opening PDF…';
-  $('procSub').textContent = '';
-  $('ticker').innerHTML = '';
-  $('barFill').style.width = '0%';
-  show('vProc');
-
-  file.arrayBuffer().then(function(buf){
-    return pdfjsLib.getDocument({data:buf}).promise;
-  }).then(function(pdf){
-    RUN.edition.pages = pdf.numPages;
-    tick('<b>' + pdf.numPages + ' pages</b> found. Stage 1: reading every page locally (no API, no limits). Stage 2: AI typesetting at quota pace.');
-
-    /* ---------- STAGE 1 : local read — text layer or on-phone OCR ---------- */
-    var prep = [];
-    function stage1(pageNo){
-      if(RUN.cancel || pageNo > pdf.numPages) return Promise.resolve();
-      $('procStat').textContent = 'Stage 1 · reading page ' + pageNo + ' / ' + pdf.numPages;
-      $('procSub').textContent = 'Local text + OCR — free, unlimited';
-      $('barFill').style.width = Math.round(30 * pageNo / pdf.numPages) + '%';
-      return pdf.getPage(pageNo).then(function(page){
-        return pageText(page).then(function(txt){
-          if(txt.length >= 600){
-            tick('p.' + pageNo + ' — text layer (' + txt.length + ' ch)');
-            prep.push({pageNo:pageNo, kind:'text', text:txt});
-            return;
-          }
-          tick('p.' + pageNo + ' — OCR running (up to ~1 min on big scans)…');
-          return renderPage(page, 2200).then(function(big){
-            return ocrText(big.dataUrl).then(function(ocr){
-              if(ocr.text.length >= 800 && ocr.conf >= 50){
-                tick('p.' + pageNo + ' — OCR ✓ (conf ' + Math.round(ocr.conf) + ', ' + ocr.text.length + ' ch)');
-                prep.push({pageNo:pageNo, kind:'ocr', text:ocr.text});
-                return;
-              }
-              tick('p.' + pageNo + ' — OCR weak (conf ' + Math.round(ocr.conf) + ') → will need vision');
-              return renderPage(page, 1800).then(function(img){
-                prep.push({pageNo:pageNo, kind:'vision', b64:img.b64});
-              });
-            }).catch(function(){
-              tick('p.' + pageNo + ' — OCR unavailable → will need vision');
-              return renderPage(page, 1800).then(function(img){
-                prep.push({pageNo:pageNo, kind:'vision', b64:img.b64});
-              });
-            });
-          });
-        });
-      }).catch(function(e){
-        tick('p.' + pageNo + ' ✗ local read failed: ' + esc(e.message||''));
-      }).then(function(){ return stage1(pageNo + 1); });
-    }
-
-    return stage1(1).then(function(){
-      if(RUN.cancel) return;
-      var nT = prep.filter(function(p){return p.kind==='text';}).length;
-      var nO = prep.filter(function(p){return p.kind==='ocr';}).length;
-      var nV = prep.filter(function(p){return p.kind==='vision';}).length;
-      tick('<b>Stage 1 done.</b> ' + nT + ' text · ' + nO + ' OCR · ' + nV + ' vision. Sending to AI…');
-      var planStr = nT + ' text · ' + nO + ' OCR · ' + nV + ' vision';
-
-      /* ---------- STAGE 2 : AI typesetting at quota pace ---------- */
-      var queue = prep.slice();
-      var CONC = isGemini() ? (gkeys().length >= 3 ? 2 : 1) : 2, active = 0, articleCount = 0;
-      var requeued = {};
-      var sessionOverride = null, anySuccess = false;
-
-      return new Promise(function(resolve){
-        function maybeDone(){
-          if((queue.length === 0 && active === 0) || RUN.cancel) resolve();
-        }
-        function paint(){
-          var pct = 30 + Math.round(70 * RUN.edition.done / RUN.edition.pages);
-          $('barFill').style.width = pct + '%';
-          $('procStat').textContent = 'Stage 2 · page ' + RUN.edition.done + ' / ' + RUN.edition.pages;
-          $('procSub').textContent = articleCount + ' articles set in type · local read: ' + planStr;
-          paintCost();
-        }
-        function contentFor(p){
-          if(p.kind === 'vision'){
-            return [
-              {type:'image', source:{type:'base64', media_type:'image/jpeg', data:p.b64}},
-              {type:'text', text:'This is page ' + p.pageNo + ' of an editorial compilation. Extract per the rules.'}
-            ];
-          }
-          if(p.kind === 'ocr'){
-            return [{type:'text',
-              text:'PAGE ' + p.pageNo + ' OCR TEXT (may contain OCR errors — silently correct them):\n\n' + p.text}];
-          }
-          return [{type:'text', text:'PAGE ' + p.pageNo + ' RAW TEXT:\n\n' + p.text}];
-        }
-        function next(){
-          if(RUN.cancel){ maybeDone(); return; }
-          if(queue.length === 0){ maybeDone(); return; }
-          if(active >= CONC) return;
-          var p = queue.shift();
-          var pageNo = p.pageNo;
-          var postponed = false;
-          active++;
-          var override = sessionOverride ||
-            ((requeued[pageNo] && isGemini() && CFG.model !== 'gemini-3.1-flash-lite')
-              ? 'gemini-3.1-flash-lite' : undefined);
-          if(override && !sessionOverride) tick('p.' + pageNo + ' — retrying on Flash-Lite (separate free quota)');
-          extractContent(contentFor(p), pageNo, override).then(function(data){
-            anySuccess = true;
-            var n = 0;
-            (data.articles||[]).forEach(function(a){
-              if(!a.body || !a.body.trim()) return;
-              RUN.edition.articles.push({
-                h: (a.headline||'').trim(),
-                kick: (a.kicker||'').trim(),
-                by: (a.byline||'').trim(),
-                body: a.body.trim(),
-                cont: (a.continuationOf||'').trim(),
-                src: (data.source||'').trim() || 'Unknown',
-                page: pageNo,
-                read: false
-              });
-              if(a.headline){ articleCount++; n++; }
-            });
-            tick('p.' + pageNo + ' ✓ <b>' + n + '</b> piece(s)' +
-                 (data.source ? ' — ' + esc(data.source) : ''));
-            if(n === 0){
-              if(data._raw) tick('p.' + pageNo + ' ⚠ model said: “' + esc(data._raw) + '…”');
-              if(p.kind !== 'vision' && p.text && p.text.length > 3000){
-                RUN.edition.articles.push({
-                  h: 'Page ' + pageNo + ' — raw text (model gave none)',
-                  kick: 'RAW · UNFORMATTED',
-                  by: '',
-                  body: p.text,
-                  cont: '',
-                  src: 'Raw local read',
-                  page: pageNo,
-                  read: false
-                });
-                articleCount++;
-                tick('p.' + pageNo + ' 📄 saved raw local text anyway');
-              }
-            }
-          }).catch(function(e){
-            if(transient(e) && !requeued[pageNo]){
-              requeued[pageNo] = true;
-              queue.push(p);
-              tick('p.' + pageNo + ' ⏸ still limited — postponed to end of queue');
-              postponed = true;
-              if(!anySuccess && !sessionOverride && isGemini() && CFG.model !== 'gemini-3.1-flash-lite'){
-                sessionOverride = 'gemini-3.1-flash-lite';
-                tick('🚨 <b>Primary quota looks exhausted</b> — switching the whole run to Flash-Lite (separate free bucket)');
-              }
-            } else {
-              tick('p.' + pageNo + ' ✗ ' + esc(e.message || 'rate limit persisted'));
-              if(p.kind !== 'vision' && p.text){
-                RUN.edition.articles.push({
-                  h: 'Page ' + pageNo + ' — raw text (AI unavailable)',
-                  kick: 'RAW · UNFORMATTED',
-                  by: '',
-                  body: p.text,
-                  cont: '',
-                  src: 'Raw local read',
-                  page: pageNo,
-                  read: false
-                });
-                articleCount++;
-                tick('p.' + pageNo + ' 📄 saved raw local text so you can still read it');
-              }
-            }
-          }).then(function(){
-            active--;
-            if(!postponed) RUN.edition.done++;
-            paint();
-            next(); maybeDone();
-          });
-        }
-        next(); next();
-      });
-    });
-  }).then(function(){
-    finishRun();
-  }).catch(function(e){
-    toast('Could not open PDF: ' + (e.message||e));
-    show('vHome');
-  });
+  await Promise.all(Array.from({length:clamp(+C.par || 3, 1, 8)}, work));
+  if (fatal) { iss.err = fatal.message; iss.paused = true; toast(fatal.message, 5000); }
+  if (ctl.stop) iss.paused = true;
+  await DBX.put('issues', iss); kill(pdf);
 }
-
-function finishRun(){
-  var ed = RUN.edition;
-  if(!ed) return;
-  // stitch continuations onto their parents
-  var parents = ed.articles.filter(function(a){ return a.h; });
-  ed.articles.filter(function(a){ return !a.h && a.cont; }).forEach(function(c){
-    var key = c.cont.toLowerCase().split(/\s+/).slice(0,4).join(' ');
-    var hit = parents.find(function(p){ return p.h.toLowerCase().indexOf(key) > -1; }) ||
-              parents.find(function(p){ return key && key.indexOf(p.h.toLowerCase().slice(0,20)) > -1; });
-    if(hit){ hit.body += '\n\n' + c.body; }
-    else { c.h = '(continued) ' + c.cont; }
-  });
-  ed.articles = ed.articles.filter(function(a){ return a.h; });
-  // stable order: page, then as extracted
-  ed.articles.sort(function(a,b){ return a.page - b.page; });
-  ed.cost = costUsd();
-  dbPut(ed).then(function(){
-    toast(ed.articles.length + ' articles ready · $' + ed.cost.toFixed(2));
-    openEdition(ed);
-  });
+async function doLayout(getPg, id, n, mdl){
+  const pg = await getPg(n); const img = await b64(await scaledBlob(pg.blob, 1600, .85));
+  const r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:P_LAYOUT + `\n\n(This is page ${n} of the PDF.)`}], 8192, 'medium', mdl);
+  const js = r.js || {};
+  const arts = (Array.isArray(js.articles) ? js.articles : []).map(a => ({kind:normKind(a.kind), title:str(a.title), author:str(a.author), boxes:normBoxes(a.boxes ?? a.box_2d ?? a.box)})).filter(a => a.boxes.length);
+  return {k:pk(id, n), n, paper:str(js.paper), date:str(js.date), pkind:str(js.page), arts, good:pg.text.good, tin:r.tin, tout:r.tout};
 }
-
-/* ---------- library ---------- */
-function paintLibrary(){
-  dbAll().then(function(eds){
-    eds.sort(function(a,b){ return b.createdAt - a.createdAt; });
-    var box = $('libList');
-    if(!eds.length){
-      box.innerHTML = '<div class="empty">Nothing on the rack yet. Feed a PDF above — it stays saved here afterwards, free to reopen.</div>';
-      return;
-    }
-    box.innerHTML = '';
-    eds.forEach(function(ed){
-      var d = new Date(ed.createdAt);
-      var unread = ed.articles.filter(function(a){ return !a.read; }).length;
-      var el = document.createElement('div');
-      el.className = 'edition';
-      el.innerHTML =
-        '<div class="folio">' + ed.articles.length + '<span>PIECES</span></div>' +
-        '<div class="meta"><b>' + esc(ed.name) + '</b>' +
-        '<i>' + d.toLocaleDateString('en-IN',{day:'numeric',month:'short'}) +
-        ' · ' + ed.pages + ' pp · ' + unread + ' unread</i></div>' +
-        '<button class="del" aria-label="Delete">🗑</button>';
-      el.querySelector('.meta').onclick = function(){ openEdition(ed); };
-      el.querySelector('.folio').onclick = function(){ openEdition(ed); };
-      el.querySelector('.del').onclick = function(){
-        if(confirm('Delete "' + ed.name + '"?')) dbDel(ed.id).then(paintLibrary);
-      };
-      box.appendChild(el);
-    });
-  });
-}
-
-/* ---------- article index ---------- */
-var CUR = { ed:null, idx:-1, order:[] };
-function openEdition(ed){
-  CUR.ed = ed;
-  $('idxTitle').textContent = ed.name;
-  $('idxSub').textContent = ed.articles.length + ' articles · ' + ed.pages + ' pages';
-  $('idxSearch').value = '';
-  paintIndex('');
-  show('vIndex');
-}
-function paintIndex(filter){
-  var list = $('idxList');
-  list.innerHTML = '';
-  var f = (filter||'').toLowerCase();
-  var bySrc = {};
-  CUR.ed.articles.forEach(function(a, i){
-    if(f && a.h.toLowerCase().indexOf(f) === -1 && a.by.toLowerCase().indexOf(f) === -1) return;
-    (bySrc[a.src] = bySrc[a.src] || []).push(i);
-  });
-  CUR.order = [];
-  Object.keys(bySrc).forEach(function(src){
-    var grp = document.createElement('div');
-    grp.className = 'srcgrp';
-    grp.innerHTML = '<h3>' + esc(src) + '</h3>';
-    bySrc[src].forEach(function(i){
-      CUR.order.push(i);
-      var a = CUR.ed.articles[i];
-      var b = document.createElement('button');
-      b.className = 'art' + (a.read ? ' read' : '');
-      b.innerHTML =
-        (a.kick ? '<div class="kick">' + esc(a.kick) + '</div>' : '') +
-        '<h4>' + esc(a.h) + '</h4>' +
-        '<div class="by"><span class="dot"></span>' +
-        esc(a.by || 'p. ' + a.page) + '</div>';
-      b.onclick = function(){ openArticle(i); };
-      grp.appendChild(b);
-    });
-    list.appendChild(grp);
-  });
-  if(!CUR.order.length){
-    list.innerHTML = '<div class="empty" style="padding:20px 18px">No matching headlines.</div>';
+async function doArticle(getPg, id, pr, i, mdl){
+  const a = pr.arts[i]; const pg = await getPg(pr.n);
+  const img = await b64(await cropArt(pg, a.boxes));
+  let ref = pg.text.good ? refText(pg, a.boxes) : ''; if (ref.replace(/\s/g, '').length < 120) ref = '';
+  const prompt = pArticle(a, pr, ref);
+  let r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:prompt}], 16000, 'low', mdl);
+  let out = normArt(r.js || {}), tin = r.tin, tout = r.tout, score = ref ? overlap(out, ref) : null;
+  if (!out.blocks.length || (ref && score < .9)) { // second, stricter attempt; keep the better one
+    const r2 = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:prompt + (ref ? `\n\nA previous attempt matched only ${Math.round(score * 100)}% of the reference words. Transcribe again, word for word, taking exact wording from the reference text.` : '\n\nA previous attempt returned no text. Transcribe the outlined article fully.')}], 16000, 'medium', mdl);
+    const o2 = normArt(r2.js || {}), s2 = ref ? overlap(o2, ref) : null; tin += r2.tin; tout += r2.tout;
+    if (o2.blocks.length && (!out.blocks.length || (ref && s2 > score))) { out = o2; score = s2; }
   }
+  if (!out.blocks.length) throw new Error('No text found in this article');
+  return {k:ak(id, pr.n, i), n:pr.n, i, paper:pr.paper, date:pr.date, kind:a.kind, ...out, title:out.title || a.title, author:out.author || a.author, score, ref:!!ref, tin, tout};
 }
 
-/* ---------- reader ---------- */
-var THEMES = {
-  paper:{bg:'#FDFBF4', ink:'#1D1A15', rule:'#E4DECC', mut:'#7A7160', bar:'#FDFBF4'},
-  sepia:{bg:'#F3E5C8', ink:'#46351D', rule:'#DCC9A4', mut:'#8A7350', bar:'#F3E5C8'},
-  slate:{bg:'#191C21', ink:'#D8D4CA', rule:'#31353D', mut:'#8B8F98', bar:'#191C21'},
-  black:{bg:'#000000', ink:'#B9B5AC', rule:'#242424', mut:'#6F6C66', bar:'#000000'}
+/* ---------------- library ---------------- */
+const covers = new Map();
+async function issueStats(iss){
+  const pages = await DBX.range('pages', iss.id), arts = await DBX.range('arts', iss.id);
+  let total = 0; pages.forEach(p => p.arts.forEach(a => { if (wanted(iss, a)) total++; }));
+  const pd = pages.length, tot = iss.to - iss.from + 1, remainingPages = tot - pd;
+  const estTotal = total + Math.round(remainingPages * (pd ? total / pd : 6));
+  return {pages, arts, total, done:arts.length, ok:arts.filter(a => !a.err).length, bad:arts.filter(a => a.err).length, pct:Math.round(100 * (pd + arts.length) / Math.max(1, tot + estTotal))};
+}
+const cost = iss => { const p = PRICE[iss.model]; return p && iss.tin ? ` · ≈$${((iss.tin * p[0] + iss.tout * p[1]) / 1e6).toFixed(2)}` : ''; };
+async function renderLib(){
+  const list = (await DBX.all('issues')).sort((a, b) => b.created - a.created);
+  const rows = await Promise.all(list.map(async m => {
+    const st = await issueStats(m), run = running(m.id), finished = st.pages.length >= m.to - m.from + 1 && st.done >= st.total;
+    let url = ''; if (m.cover) { if (!covers.has(m.id)) covers.set(m.id, URL.createObjectURL(m.cover)); url = covers.get(m.id); }
+    return `<div class="iss" data-id="${esc(m.id)}"><button class="cv" data-a="open" aria-label="Open" style="${url ? `background-image:url('${url}')` : ''}"></button>
+      <div><h3>${esc(m.title)}</h3>
+      <div class="meta">${m.to - m.from + 1} pages · ${st.ok} articles${!finished ? ` · ${st.pct}%${run ? ' transcribing…' : ' paused'}` : ''}${m.tin ? ` · ${Math.round((m.tin + m.tout) / 1000)}k tokens${cost(m)}` : ''}${st.bad ? ` · ${st.bad} failed` : ''}</div>
+      ${!finished ? `<div class="pbar"><i style="width:${st.pct}%"></i></div>` : ''}${m.err ? `<div class="err">${esc(m.err)}</div>` : ''}
+      <div class="acts"><button class="btn pri sm" data-a="open">Open</button>${!finished ? (run ? `<button class="btn sm" data-a="pause">Pause</button>` : `<button class="btn sm" data-a="resume">Resume</button>`) : ''}${st.bad && !run ? `<button class="btn sm" data-a="retry">Retry failed</button>` : ''}<button class="btn ghost sm" data-a="del">Delete</button></div></div></div>`;
+  }));
+  $('#libList').innerHTML = rows.join('');
+  $('#libNote').textContent = !db ? 'Storage is unavailable in this view, so PDFs are kept only until you close it.' : list.length ? '' : 'Each page is read twice by Gemini: once to find every article, then each article is cut out at high resolution and transcribed on its own, checked against the PDF\'s own text where that text is clean. Slower and costlier than a quick reflow, but the words are right.';
+}
+async function retryFailed(id){
+  const arts = await DBX.range('arts', id), pages = await DBX.range('pages', id);
+  for (const a of arts) if (a.err) await DBX.del('arts', a.k);
+  for (const p of pages) if (p.err) await DBX.del('pages', p.k);
+  enqueue(id); refresh(id, true);
+}
+$('#libList').onclick = async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('.iss').dataset.id, a = b.dataset.a;
+  if (a === 'open') openIssue(id);
+  else if (a === 'pause') { stopJob(id); toast('Pausing after the current requests…'); setTimeout(renderLib, 400); }
+  else if (a === 'resume') { if (!keys().length) { toast('Add a Gemini key first'); openApp(); return; } enqueue(id); renderLib(); }
+  else if (a === 'retry') retryFailed(id);
+  else if (a === 'del') {
+    if (!(await ask('Delete this PDF?', 'The PDF and all its transcribed articles will be removed from this device.', 'Delete'))) return;
+    stopJob(id); while (Jobs.cur?.id === id) await sleep(200);
+    for (const s of ['issues','pdfs']) await DBX.del(s, id); await DBX.delRange('pages', id); await DBX.delRange('arts', id);
+    try { localStorage.removeItem('samp.pos.' + id); } catch {} renderLib();
+  }
 };
-function applyReader(){
-  var t = THEMES[READER.theme] || THEMES.paper;
-  var r = $('reader');
-  r.style.setProperty('--r-bg', t.bg);
-  r.style.setProperty('--r-ink', t.ink);
-  r.style.setProperty('--r-rule', t.rule);
-  r.style.setProperty('--r-mut', t.mut);
-  r.style.setProperty('--fs', READER.size + 'px');
-  r.style.setProperty('--lh', READER.lh);
-  var aa = $('aaPanel');
-  aa.style.setProperty('--r-bg', t.bg);
-  aa.style.setProperty('--r-ink', t.ink);
-  aa.style.setProperty('--r-rule', t.rule);
-  aa.style.setProperty('--r-mut', t.mut);
-  aa.style.color = t.ink;
-  document.querySelector('meta[name=theme-color]').content = t.bar;
-  var prose = $('rdBody');
-  prose.classList.toggle('sans', READER.font === 'sans');
-  prose.classList.toggle('just', !!READER.just);
-  $('ctlSize').value = READER.size;
-  $('ctlLh').value = READER.lh;
-  $('fSerif').classList.toggle('on', READER.font === 'serif');
-  $('fSans').classList.toggle('on', READER.font === 'sans');
-  $('fJust').classList.toggle('on', !!READER.just);
-  document.querySelectorAll('.sw').forEach(function(s){
-    s.classList.toggle('on', s.dataset.th === READER.theme);
+let refT = new Map();
+function refresh(id, now){
+  if (!now && Date.now() - (refT.get(id) || 0) < 800) return; refT.set(id, Date.now());
+  if (!$('#lib').hidden) renderLib();
+  if (I && I.id === id) loadIssue(true);
+  jobStatus();
+}
+
+/* ---------------- import ---------------- */
+let pending = null;
+async function startImport(file){
+  if (!file || !/pdf$/i.test(file.type || file.name)) { toast('Please choose a PDF'); return; }
+  toast('Opening PDF…', 1500);
+  let pdf; try { pdf = await openPdf(file); } catch (e) { toast('Could not open this PDF: ' + (e.message || e), 5000); return; }
+  const N = pdf.numPages; let cover = null;
+  try { const p = await pdf.getPage(1); const cv = await renderPage(p, 300, 600); cover = await toBlob(cv, .8); cv.width = 0; } catch {}
+  kill(pdf); pending = {file, N, cover};
+  $('#iTitle').value = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  $('#iFrom').value = 1; $('#iTo').value = N; $('#iFrom').max = $('#iTo').max = N; est();
+  sheet('#shImp');
+}
+function est(){
+  if (!pending) return; const n = clamp((+$('#iTo').value || 1) - (+$('#iFrom').value || 1) + 1, 1, 9999), p = PRICE[model()], full = $('#iFull').checked;
+  const per = full ? [36000, 13000] : [26000, 9000];
+  $('#iEst').textContent = !keys().length ? 'Add a Gemini API key in settings first (gear icon).' :
+    `Model: ${model()}, ${clamp(+C.par || 3, 1, 8)} requests at a time. Expect a few minutes for every 5 pages.` + (p ? ` Rough cost on a paid key: $${(n * (per[0] * p[0] + per[1] * p[1]) / 1e6).toFixed(2)} for ${n} pages (free-tier keys cost nothing, just slower).` : '');
+}
+['#iFrom','#iTo','#iFull'].forEach(s => $(s).addEventListener('input', est));
+$('#iCancel').onclick = () => { pending = null; closeSheet(); };
+$('#iGo').onclick = async () => {
+  if (!pending) return; if (!keys().length) { toast('Add a Gemini API key first'); openApp(); return; }
+  const {file, N, cover} = pending; pending = null; closeSheet();
+  const from = clamp(+$('#iFrom').value || 1, 1, N), to = clamp(+$('#iTo').value || N, from, N);
+  const id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const iss = {id, title:$('#iTitle').value.trim() || file.name, N, from, to, full:$('#iFull').checked, model:model(), tin:0, tout:0, created:Date.now(), cover};
+  try { await DBX.put('pdfs', {id, blob:file}); await DBX.put('issues', iss); } catch (e) { toast('Not enough storage: ' + e.message, 5000); return; }
+  try { navigator.storage?.persist?.(); } catch {}
+  enqueue(id); openIssue(id);
+};
+$('#bImport').onclick = () => $('#file').click();
+$('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; startImport(f); };
+const drop = $('#drop');
+['dragover','dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => startImport(e.dataTransfer.files[0]));
+
+/* ---------------- settings sheet ---------------- */
+function openApp(){
+  $('#cKeys').value = C.keys; $('#cModel').value = C.model; $('#cCustom').value = C.custom; $('#cPar').value = C.par; $('#cParO').textContent = C.par; $('#cVl').value = C.vl; $('#cCustomW').hidden = C.model !== 'custom';
+  sheet('#shApp'); $('#cStore').textContent = '';
+  navigator.storage?.estimate?.().then(e => { $('#cStore').textContent = `Storage used on this device: ${(e.usage / 1048576).toFixed(0)} MB of ${(e.quota / 1073741824).toFixed(1)} GB available.`; }).catch(() => {});
+}
+$('#bApp').onclick = openApp;
+$('#cKeys').oninput = e => { C.keys = e.target.value; save(); };
+$('#cModel').onchange = e => { C.model = e.target.value; $('#cCustomW').hidden = C.model !== 'custom'; save(); };
+$('#cCustom').oninput = e => { C.custom = e.target.value; save(); };
+$('#cPar').oninput = e => { C.par = +e.target.value; $('#cParO').textContent = C.par; save(); };
+$('#cVl').onchange = e => { C.vl = e.target.value; save(); };
+$('#cDone').onclick = closeSheet;
+
+/* ---------------- issue contents ---------------- */
+let I = null; // {id, iss, pages, arts:Map, list}
+const KLABEL = {editorial:'Editorial', oped:'Opinion', letters:'Letters', brief:'Brief', other:'Article'};
+const FILTERS = [['all','All'],['editorial','Editorials'],['oped','Opinion'],['letters','Letters'],['brief','Briefs']];
+const words = a => a.blocks.reduce((s, b) => s + b.x.split(/\s+/).length, 0);
+async function loadIssue(keepScroll){
+  if (!I) return; const iss = await DBX.get('issues', I.id); if (!iss) return;
+  const pages = (await DBX.range('pages', I.id)).sort((a, b) => a.n - b.n), arts = new Map((await DBX.range('arts', I.id)).map(a => [a.k, a]));
+  I.iss = iss; I.pages = pages; I.arts = arts;
+  const items = []; for (const p of pages) p.arts.forEach((a, i) => { if (!wanted(iss, a)) return; const k = ak(I.id, p.n, i); items.push({k, n:p.n, paper:p.paper || 'Page ' + p.n, meta:a, rec:arts.get(k)}); });
+  I.items = items; I.list = items.filter(x => x.rec && !x.rec.err && (S.filter === 'all' || x.meta.kind === S.filter || (S.filter === 'oped' && x.meta.kind === 'other'))).map(x => x.rec);
+  renderIssue(keepScroll);
+  if (R) { const curK = R.list[R.idx]?.k; R.list = I.list; const j = R.list.findIndex(a => a.k === curK); if (j >= 0) R.idx = j; updateCount(); }
+}
+async function renderIssue(){
+  const iss = I.iss, st = await issueStats(iss), run = running(iss.id), tot = iss.to - iss.from + 1;
+  $('#iTitle2').textContent = iss.title;
+  $('#iMeta').textContent = `${st.ok} articles${st.pages.length < tot || st.done < st.total ? ` · ${run ? 'transcribing' : 'paused'} · page ${Math.min(tot, st.pages.length + (run ? 1 : 0))} of ${tot}` : ''}${iss.tin ? ` · ${Math.round((iss.tin + iss.tout) / 1000)}k tokens${cost(iss)}` : ''}${iss.err ? ' · ' + iss.err : ''}`;
+  $('#iBar').hidden = !(st.pages.length < tot || st.done < st.total); $('#iBar').firstChild.style.width = st.pct + '%';
+  $('#iChips').innerHTML = FILTERS.filter(([k]) => k === 'all' || I.items.some(x => x.meta.kind === k || (k === 'oped' && x.meta.kind === 'other'))).map(([k, l]) => `<button data-f="${k}" class="${S.filter === k ? 'on' : ''}">${l}</button>`).join('');
+  let h = '', lastPaper = null;
+  const vis = I.items.filter(x => S.filter === 'all' || x.meta.kind === S.filter || (S.filter === 'oped' && x.meta.kind === 'other'));
+  for (const x of vis) {
+    if (x.paper !== lastPaper) { const pg = I.items.filter(y => y.paper === x.paper).map(y => y.n); h += `<div class="paper">${esc(x.paper)}<small>p. ${Math.min(...pg)}${Math.max(...pg) > Math.min(...pg) ? '–' + Math.max(...pg) : ''}</small></div>`; lastPaper = x.paper; }
+    const r = x.rec, cls = !r ? 'wait' : r.err ? 'bad' : '';
+    const sub = !r ? (run ? 'Transcribing…' : 'Not transcribed yet') : r.err ? 'Failed — tap to retry' : [r.author, r.score != null && r.score < .9 ? 'check original' : ''].filter(Boolean).join(' · ');
+    h += `<button class="it ${cls}" data-k="${esc(x.k)}">${r && !r.err ? `<span class="rd">${Math.max(1, Math.round(words(r) / 220))} min</span>` : ''}<span class="kc">${KLABEL[x.meta.kind]}</span><b>${esc((r && !r.err && r.title) || x.meta.title || 'Untitled')}</b><small>${esc(sub)}</small></button>`;
+  }
+  if (!vis.length) h = `<div class="empty">${run ? '<div class="spin"></div><p>Reading the first page…<br><small>Articles appear here as each one is transcribed.</small></p>' : '<p>No articles here.</p>'}</div>`;
+  const y = scrollY; $('#iList').innerHTML = h; scrollTo(0, y);
+}
+async function openIssue(id){ I = {id}; await loadIssue(); $('#lib').hidden = true; $('#issue').hidden = false; scrollTo(0, 0); history.pushState({v:'issue'}, ''); }
+function closeIssue(){ I = null; $('#issue').hidden = true; $('#lib').hidden = false; renderLib(); }
+$('#iBack').onclick = () => history.state?.v === 'issue' ? history.back() : closeIssue();
+$('#iChips').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; save(); loadIssue(); };
+$('#iList').onclick = async e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const x = I.items.find(y => y.k === b.dataset.k); if (!x) return;
+  if (!x.rec) { toast(running(I.id) ? 'Still transcribing this one…' : 'Tap Resume in the library to continue'); return; }
+  if (x.rec.err) { await DBX.del('arts', x.k); enqueue(I.id); toast('Retrying…'); loadIssue(); return; }
+  const j = I.list.findIndex(a => a.k === x.k); if (j < 0) { S.filter = 'all'; save(); await loadIssue(); }
+  openReader(Math.max(0, I.list.findIndex(a => a.k === x.k)));
+};
+
+/* ---------------- reader ---------------- */
+let R = null;
+function openReader(i){ R = {list:I.list, idx:i, pdf:null}; $('#reader').hidden = false; document.body.classList.remove('hideui'); show(i, 0); history.pushState({v:'reader'}, ''); jobStatus(); }
+function closeReader(){ stopTTS(); if (R?.pdf) kill(R.pdf); R = null; $('#reader').hidden = true; $('#orig').hidden = true; if (I) loadIssue(); }
+$('#rBack').onclick = () => history.state?.v === 'reader' ? history.back() : closeReader();
+addEventListener('popstate', e => {
+  if (openSheet) { closeSheet(); history.pushState(e.state || {v:R ? 'reader' : I ? 'issue' : 'lib'}, ''); return; }
+  if (!$('#orig').hidden) { $('#orig').hidden = true; return; }
+  if (R) { closeReader(); return; }
+  if (I) closeIssue();
+});
+function renderArt(a, i){
+  let h = `<p class="src"><span>${esc(KLABEL[a.kind] || 'Article')}</span>${esc(a.paper || '')}${a.date ? ' · ' + esc(a.date) : ''} · p. ${a.n}</p><header>${a.kicker ? `<p class="kick">${esc(a.kicker)}</p>` : ''}<h1>${esc(a.title || 'Untitled')}</h1>${a.dek ? `<p class="dek">${esc(a.dek)}</p>` : ''}${a.author ? `<p class="by">${esc(a.author)}</p>` : ''}</header>`;
+  let first = true;
+  for (const b of a.blocks) { const x = esc(b.x);
+    if (b.t === 'p') { h += `<p${first && b.x.length > 160 && a.kind !== 'letters' ? ' class="first"' : ''}>${x}</p>`; first = false; }
+    else if (b.t === 'sub') h += `<h3>${x}</h3>`; else if (b.t === 'q') h += `<blockquote>${x}</blockquote>`; else if (b.t === 'cap') h += `<p class="cap">${x}</p>`; else if (b.t === 'sign') h += `<p class="sign">${x}</p>`; }
+  if (a.note) h += `<p class="anote">${esc(a.note)}</p>`;
+  if (!a.complete) h += `<p class="warn">This article continues on another page of the newspaper that isn't in this PDF.</p>`;
+  if (a.score != null && a.score < .9) h += `<p class="warn">Only ${Math.round(a.score * 100)}% of the words matched the PDF's own text, so some words may be wrong. Tap the page icon at the top to compare with the original, or re-transcribe it there.</p>`;
+  const next = R.list[i + 1];
+  h += `<div class="endnav">${next ? `<button data-go="1"><small>Next · ${esc(next.paper || '')}</small>${esc(next.title || 'Untitled')}</button>` : running(I.id) ? '<p>More articles are being transcribed…</p>' : '<p>End of this PDF.</p>'}</div>`;
+  return `<article class="art">${h}</article>`;
+}
+function show(i, scroll = 0){
+  const pane = $('#pane'); stopTTS();
+  if (!R.list.length) { pane.innerHTML = '<div class="empty"><p>No articles yet.</p></div>'; updateCount(); return; }
+  R.idx = clamp(i, 0, R.list.length - 1); const a = R.list[R.idx];
+  pane.innerHTML = renderArt(a, R.idx); pane.scrollTop = scroll; $('#rTitle').textContent = a.paper || I.iss.title;
+  if (a.ex) markVocab(a.ex.vocab); updateCount();
+  try { localStorage.setItem('samp.pos.' + I.id, a.k); } catch {}
+}
+function updateCount(){ if (!R) return; $('#cnt').textContent = R.list.length ? `${R.idx + 1} / ${R.list.length}${running(I?.id) ? '+' : ''}` : ''; prog(); }
+function prog(){ const p = $('#pane'); const m = p.scrollHeight - p.clientHeight; $('#prog').style.width = (m > 0 ? 100 * p.scrollTop / m : 0) + '%'; }
+function jobStatus(){ const el = $('#jobst'); if (!R || !I) return; el.textContent = running(I.id) ? 'Transcribing…' : ''; }
+function go(dir){
+  if (!R) return; const j = R.idx + dir, pane = $('#pane');
+  if (j < 0 || j >= R.list.length) { pane.style.transition = 'transform .2s'; pane.style.transform = ''; if (j >= R.list.length) toast(running(I.id) ? 'Next articles are still being transcribed…' : 'End of this PDF'); return; }
+  pane.style.transition = 'transform .16s ease-in'; pane.style.transform = `translateX(${-dir * 100}%)`;
+  setTimeout(() => { show(j, 0); pane.style.transition = 'none'; pane.style.transform = `translateX(${dir * 100}%)`; void pane.offsetWidth; pane.style.transition = 'transform .2s ease-out'; pane.style.transform = ''; document.body.classList.remove('hideui'); }, 160);
+}
+{
+  const pane = $('#pane'); let sx = null, sy = 0, dx = 0, lockd = null, t0 = 0, last = 0, moved = false;
+  pane.addEventListener('touchstart', e => { if (e.touches.length > 1) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; lockd = null; t0 = Date.now(); moved = false; pane.style.transition = 'none'; }, {passive:true});
+  pane.addEventListener('touchmove', e => { if (sx == null || e.touches.length > 1) return; const x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
+    if (!lockd && (Math.abs(x) > 10 || Math.abs(y) > 10)) { lockd = Math.abs(x) > Math.abs(y) * 1.4 ? 'h' : 'v'; moved = true; }
+    if (lockd === 'h') { dx = x; const edge = (x > 0 && R.idx === 0) || (x < 0 && R.idx >= R.list.length - 1); pane.style.transform = `translateX(${edge ? x / 4 : x}px)`; } }, {passive:true});
+  pane.addEventListener('touchend', () => { if (lockd === 'h') { const fast = Math.abs(dx) > 40 && Date.now() - t0 < 280; if (Math.abs(dx) > innerWidth * .22 || fast) go(dx < 0 ? 1 : -1); else { pane.style.transition = 'transform .2s'; pane.style.transform = ''; } } sx = null; lockd = null; });
+  pane.addEventListener('scroll', () => { const t = pane.scrollTop; if (t - last > 10 && t > 90) document.body.classList.add('hideui'); else if (last - t > 14) document.body.classList.remove('hideui'); last = t; prog(); }, {passive:true});
+  pane.addEventListener('click', e => {
+    if (moved) return; if (e.target.closest('[data-go]')) { go(1); return; }
+    const m = e.target.closest('mark.v'); if (m) { const v = R.list[R.idx].ex?.vocab?.[+m.dataset.i]; if (v) { $('#wW').textContent = v.w; $('#wM').textContent = v.m; $('#wH').textContent = v.l || ''; sheet('#shWord'); } return; }
+    if (getSelection().toString()) return; document.body.classList.toggle('hideui');
+  });
+  $('#nPrev').onclick = () => go(-1); $('#nNext').onclick = () => go(1);
+  addEventListener('keydown', e => { if ($('#reader').hidden || openSheet || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
+}
+
+/* summary & vocabulary (on demand, cached) */
+function markVocab(vocab){
+  if (!Array.isArray(vocab)) return; const root = $('#pane .art'); if (!root) return;
+  vocab.forEach((v, i) => {
+    const w = String(v.w || '').trim(); if (w.length < 3) return; const re = new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:n => n.parentElement.closest('p:not(.src):not(.warn),h3,blockquote,.dek') && !n.parentElement.closest('mark') ? 1 : 2});
+    let n; while ((n = tw.nextNode())) { const m = re.exec(n.data); if (!m) continue; const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const mk = document.createElement('mark'); mk.className = 'v'; mk.dataset.i = i; r.surroundContents(mk); break; }
   });
 }
-function openArticle(i){
-  CUR.idx = i;
-  var a = CUR.ed.articles[i];
-  $('rdKick').textContent = a.kick || '';
-  $('rdKick').classList.toggle('hide', !a.kick);
-  $('rdHead').textContent = a.h;
-  $('rdBy').textContent = a.by || '';
-  $('rdBy').classList.toggle('hide', !a.by);
-  $('rdSrc').textContent = a.src + ' · page ' + a.page;
-  $('rdBody').innerHTML = a.body.split(/\n{2,}/).map(function(p){
-    return '<p>' + esc(p).replace(/\n/g,' ') + '</p>';
+function renderEx(a){
+  const x = a.ex; if (!x) return;
+  $('#exBody').innerHTML = `${x.stance ? `<p style="font:600 16px/1.45 var(--font);margin:0">${esc(x.stance)}</p>` : ''}
+    ${Array.isArray(x.summary) && x.summary.length ? `<h3>Summary</h3><ul>${x.summary.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+    ${Array.isArray(x.vocab) && x.vocab.length ? `<h3>Words (underlined in the text)</h3><dl>${x.vocab.map(v => `<dt>${esc(v.w)}</dt><dd>${esc(v.m)}${v.l ? `<br><i>${esc(v.l)}</i>` : ''}</dd>`).join('')}</dl>` : ''}`;
+}
+async function explain(force){
+  if (!R) return; const a = R.list[R.idx]; sheet('#shEx');
+  if (a.ex && !force) { renderEx(a); return; }
+  if (!keys().length) { $('#exBody').textContent = 'Add a Gemini API key in settings first.'; return; }
+  $('#exBody').innerHTML = '<div class="spin" style="margin:30px auto"></div>';
+  const text = [a.title, a.dek, ...a.blocks.map(b => b.x)].filter(Boolean).join('\n\n').slice(0, 40000);
+  const prompt = `Help a reader understand and learn from this newspaper ${a.kind === 'editorial' ? 'editorial' : 'article'} (${a.paper || 'newspaper'}).
+Return only JSON: {"stance":"one sentence: what the writer argues or wants","summary":["4-6 short points in simple English"],"vocab":[{"w":"difficult word or phrase exactly as it appears in the text","m":"its meaning in this context, simple English"${C.vl ? `,"l":"meaning in ${C.vl}"` : ''}}]}
+vocab: 8 to 15 genuinely difficult or exam-worthy words, idioms and phrases from the text, in order of appearance.
+
+ARTICLE:
+${text}`;
+  try { const r = await gemini([{text:prompt}], 4096, 'low'); a.ex = r.js || {}; await DBX.put('arts', a); if (R && R.list[R.idx] === a) { renderEx(a); markVocab(a.ex.vocab); } }
+  catch (e) { $('#exBody').textContent = 'Could not get the summary: ' + (e.message || e); }
+}
+$('#rEx').onclick = () => explain(false);
+$('#exRedo').onclick = () => { const a = R?.list[R.idx]; if (a) { delete a.ex; show(R.idx, $('#pane').scrollTop); explain(true); } };
+
+/* original clipping + re-transcribe */
+let z = 1; const setZ = v => { z = clamp(v, 1, 4); $('#oSc').style.setProperty('--z', z); };
+async function openOrig(){
+  if (!R) return; const a = R.list[R.idx]; const pr = I.pages.find(p => p.n === a.n); const meta = pr?.arts[a.i]; if (!meta) return;
+  $('#orig').hidden = false; $('#oTitle').textContent = `${a.paper || ''} p. ${a.n}`; setZ(1); history.pushState({v:'reader'}, '');
+  const sc = $('#oSc'); sc.innerHTML = '<div class="spin" style="margin-top:30vh"></div>';
+  try {
+    if (!R.pdf) { const pb = await DBX.get('pdfs', I.id); R.pdf = await openPdf(pb.blob); R.getPg = pageGetter(R.pdf); }
+    const pg = await R.getPg(a.n); const blob = await cropArt(pg, meta.boxes, true, 2600);
+    if (R.oUrl) URL.revokeObjectURL(R.oUrl); R.oUrl = URL.createObjectURL(blob); sc.innerHTML = `<img src="${R.oUrl}" alt="Original clipping">`;
+  } catch (e) { sc.innerHTML = `<p style="padding:20px">Could not render: ${esc(e.message || e)}</p>`; }
+}
+$('#rOrig').onclick = openOrig;
+$('#oClose').onclick = () => history.back();
+$('#oIn').onclick = () => setZ(z * 1.5); $('#oOut').onclick = () => setZ(z / 1.5);
+$('#oSc').addEventListener('dblclick', () => setZ(z > 1 ? 1 : 2.2));
+$('#oRedo').onclick = async () => {
+  if (!R) return; const a = R.list[R.idx]; const pr = I.pages.find(p => p.n === a.n); if (!pr) return;
+  if (!keys().length) { toast('Add a Gemini key first'); return; }
+  const btn = $('#oRedo'); btn.disabled = true; btn.textContent = 'Transcribing…';
+  try { if (!R.pdf) { const pb = await DBX.get('pdfs', I.id); R.pdf = await openPdf(pb.blob); R.getPg = pageGetter(R.pdf); }
+    const rec = await doArticle(R.getPg, I.id, pr, a.i, model()); const iss = await DBX.get('issues', I.id); iss.tin += rec.tin; iss.tout += rec.tout; await DBX.put('issues', iss); await DBX.put('arts', rec);
+    R.list[R.idx] = rec; history.back(); show(R.idx, 0); toast('Re-transcribed'); loadIssue(); }
+  catch (e) { toast('Failed: ' + (e.message || e), 4000); }
+  finally { btn.disabled = false; btn.textContent = 'Re-transcribe'; }
+};
+
+/* read aloud */
+let tts = null;
+function stopTTS(){ if (!tts) return; tts = null; try { speechSynthesis.cancel(); } catch {} document.querySelectorAll('.speaking').forEach(e => e.classList.remove('speaking')); }
+$('#rSpeak').onclick = () => {
+  if (tts) { stopTTS(); return; } if (!('speechSynthesis' in window)) { toast('Read-aloud is not supported here'); return; }
+  const els = [...$('#pane').querySelectorAll('.art h1,.art .dek,.art p:not(.src):not(.cap):not(.by):not(.warn),.art h3')]; if (!els.length) return;
+  const me = tts = {i:0}; const voices = speechSynthesis.getVoices(); const v = voices.find(v => /en[-_]IN/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+  const next = () => { if (tts !== me) return; if (me.i >= els.length) { stopTTS(); return; }
+    els.forEach(e => e.classList.remove('speaking')); const el = els[me.i++]; el.classList.add('speaking'); el.scrollIntoView({block:'center', behavior:'smooth'});
+    const u = new SpeechSynthesisUtterance(el.textContent); u.lang = v?.lang || 'en-IN'; if (v) u.voice = v; u.rate = S.rate; u.onend = next; u.onerror = () => setTimeout(next, 50); speechSynthesis.speak(u); };
+  next(); toast('Reading aloud — tap the speaker to stop');
+};
+
+/* reading settings */
+const RS = [
+  ['range','fs','Text size',14,34,1,'px'],['font'],['range','lh','Line spacing',1.2,2.2,.05,''],['range','mw','Column width',22,50,1,'em'],['range','pad','Side margin',8,56,2,'px'],
+  ['seg','align','Alignment',[['left','Left'],['justify','Justified']]],['seg','para','Paragraphs',[['space','Spaced'],['indent','Indented']]],['seg','weight','Weight',[['400','Regular'],['500','Medium'],['600','Bold']]],
+  ['theme'],['range','dim','Dim screen',0,.7,.05,''],['tog','quotes','Pull quotes'],['tog','dropcap','Drop caps'],['tog','hyph','Hyphenation'],['range','rate','Read-aloud speed',.6,1.8,.1,'×'],
+];
+const fmt = (k, v, u) => k === 'dim' ? Math.round(v * 100) + '%' : k === 'lh' ? (+v).toFixed(2) : k === 'rate' ? (+v).toFixed(1) + u : v + (u === 'px' ? '' : u);
+function renderRS(){
+  $('#rsBody').innerHTML = RS.map(r => {
+    if (r[0] === 'range') return `<div class="row"><label for="rs-${r[1]}">${r[2]}</label><input type="range" id="rs-${r[1]}" data-k="${r[1]}" min="${r[3]}" max="${r[4]}" step="${r[5]}" value="${S[r[1]]}"><output>${fmt(r[1], S[r[1]], r[6])}</output></div>`;
+    if (r[0] === 'seg') return `<div class="row"><span class="lb">${r[2]}</span><div class="seg">${r[3].map(([v, l]) => `<button data-k="${r[1]}" data-v="${v}" class="${String(S[r[1]]) === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+    if (r[0] === 'tog') return `<div class="row"><span class="lb">${r[2]}</span><span class="tg"><input type="checkbox" data-k="${r[1]}" ${S[r[1]] ? 'checked' : ''} aria-label="${r[2]}"></span></div>`;
+    if (r[0] === 'font') return `<div class="fchips" role="group" aria-label="Font">${Object.keys(FONTS).map(k => `<button data-font="${k}" class="${S.font === k ? 'on' : ''}" style="font-family:'${FONTS[k][0]}',${FONTS[k][2]}">${FLABEL[k]}</button>`).join('')}</div>`;
+    return `<div class="sw" role="group" aria-label="Theme">${Object.entries(THEMES).map(([k, [bg, ink]]) => `<button data-theme="${k}" class="${S.theme === k ? 'on' : ''}" style="background:${bg};color:${ink}" aria-label="${k}">Aa</button>`).join('')}
+      <label><input type="color" id="rs-bg" value="${S.bg}" aria-label="Custom background"> Paper</label><label><input type="color" id="rs-ink" value="${S.ink}" aria-label="Custom text colour"> Ink</label></div>`;
   }).join('');
-  var pos = CUR.order.indexOf(i);
-  var prev = pos > 0 ? CUR.ed.articles[CUR.order[pos-1]] : null;
-  var next = pos > -1 && pos < CUR.order.length-1 ? CUR.ed.articles[CUR.order[pos+1]] : null;
-  $('btnPrev').disabled = !prev;
-  $('btnNext').disabled = !next;
-  $('prevTitle').textContent = prev ? prev.h : '—';
-  $('nextTitle').textContent = next ? next.h : 'End of edition';
-  if(!a.read){ a.read = true; dbPut(CUR.ed); }
-  applyReader();
-  show('reader');
-  $('reader').scrollTop = 0;
+  Object.keys(FONTS).forEach(loadFont);
 }
-function step(d){
-  var pos = CUR.order.indexOf(CUR.idx) + d;
-  if(pos >= 0 && pos < CUR.order.length) openArticle(CUR.order[pos]);
-}
-
-/* ---------- settings modal ---------- */
-function openSettings(){
-  $('setKey').value = CFG.key;
-  $('setGKey').value = CFG.gkey;
-  $('setModel').value = CFG.model;
-  $('mSettings').classList.remove('hide');
-}
-$('btnSettings').onclick = openSettings;
-$('btnCloseSet').onclick = function(){ $('mSettings').classList.add('hide'); };
-$('btnSaveSet').onclick = function(){
-  CFG.key = $('setKey').value.trim();
-  CFG.gkey = $('setGKey').value.trim();
-  CFG.model = $('setModel').value;
-  localStorage.setItem('sp_key', CFG.key);
-  localStorage.setItem('sp_gkey', CFG.gkey);
-  localStorage.setItem('sp_model', CFG.model);
-  $('mSettings').classList.add('hide');
-  toast('Saved');
-};
-
-/* ---------- wiring ---------- */
-$('btnPick').onclick = function(){ $('filePdf').click(); };
-$('filePdf').onchange = function(e){
-  var f = e.target.files[0];
-  e.target.value = '';
-  if(f) processPdf(f);
-};
-$('btnCancel').onclick = function(){
-  RUN.cancel = true;
-  toast('Stopping after current pages…');
-};
-$('btnFinishEarly').onclick = function(){
-  RUN.cancel = true;
-  setTimeout(finishRun, 400);
-};
-$('btnIdxBack').onclick = function(){ paintLibrary(); show('vHome'); };
-$('idxSearch').oninput = function(e){ paintIndex(e.target.value); };
-$('btnRdBack').onclick = function(){
-  paintIndex($('idxSearch').value);
-  show('vIndex');
-};
-$('btnPrev').onclick = function(){ step(-1); };
-$('btnNext').onclick = function(){ step(1); };
-
-/* Aa panel */
-function openAa(open){
-  $('aaPanel').classList.toggle('open', open);
-  $('scrim').classList.toggle('hide', !open);
-}
-$('btnAa').onclick = function(){ openAa(true); };
-$('scrim').onclick = function(){ openAa(false); };
-$('ctlSize').oninput = function(e){ READER.size = +e.target.value; saveReader(); applyReader(); };
-$('ctlLh').oninput = function(e){ READER.lh = +e.target.value; saveReader(); applyReader(); };
-$('fSerif').onclick = function(){ READER.font='serif'; saveReader(); applyReader(); };
-$('fSans').onclick = function(){ READER.font='sans'; saveReader(); applyReader(); };
-$('fJust').onclick = function(){ READER.just=!READER.just; saveReader(); applyReader(); };
-document.querySelectorAll('.sw').forEach(function(s){
-  s.onclick = function(){ READER.theme = s.dataset.th; saveReader(); applyReader(); };
+$('#rsBody').addEventListener('input', e => {
+  const t = e.target, k = t.dataset.k;
+  if (t.id === 'rs-bg' || t.id === 'rs-ink') { S[t.id === 'rs-bg' ? 'bg' : 'ink'] = t.value; S.theme = 'custom'; document.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('on')); }
+  else if (k && t.type === 'range') { S[k] = +t.value; const r = RS.find(x => x[1] === k); t.nextElementSibling.textContent = fmt(k, t.value, r[6]); }
+  else if (k && t.type === 'checkbox') S[k] = t.checked;
+  apply(); save();
 });
-
-/* ---------- boot ---------- */
-$('todayLine').textContent = new Date().toLocaleDateString('en-IN',
-  {weekday:'long', day:'numeric', month:'long', year:'numeric'});
-openDB().then(function(){
-  paintLibrary();
-  if(isGemini() ? !CFG.gkey : !CFG.key) setTimeout(openSettings, 600);
+$('#rsBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.font) S.font = b.dataset.font; else if (b.dataset.theme) S.theme = b.dataset.theme; else if (b.dataset.k) S[b.dataset.k] = b.dataset.v; else return;
+  b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); apply(); save();
 });
+$('#rAa').onclick = () => { renderRS(); sheet('#shRead'); };
+$('#rsReset').onclick = () => { const f = S.filter; S = {...DEF, filter:f}; apply(); save(); renderRS(); };
+
+/* ---------------- boot ---------------- */
+apply();
+db = await openDB();
+renderLib();
+for (const m of await DBX.all('issues')) if (!m.paused && !m.err) { const st = await issueStats(m); if (st.pages.length < m.to - m.from + 1 || st.done < st.total) enqueue(m.id); }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (new URLSearchParams(location.search).has('share')) {
+  try { const c = await caches.open('samp-share'); const r = await c.match('shared.pdf'); history.replaceState(null, '', location.pathname);
+    if (r) { const name = decodeURIComponent(r.headers.get('x-name') || 'editorials.pdf'); const b = await r.blob(); await c.delete('shared.pdf'); startImport(new File([b], name, {type:'application/pdf'})); } } catch {}
+}
+window.__samp = {DBX, Jobs, get I(){ return I; }, get R(){ return R; }};
+}
 </script>
 </body>
 </html>
