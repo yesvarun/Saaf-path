@@ -24,6 +24,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Iterator;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 
@@ -80,6 +84,38 @@ public class MainActivity extends Activity {
                 if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
+        }
+
+        // POST from Java for AI APIs that don't allow browser (CORS) requests, e.g. Z.ai GLM.
+        @JavascriptInterface
+        public void http(final String id, final String url, final String headersJson, final String body) {
+            new Thread(() -> {
+                int status = 0;
+                String text;
+                HttpURLConnection c = null;
+                try {
+                    if (!url.startsWith("https://api.z.ai/") && !url.startsWith("https://open.bigmodel.cn/")) throw new IOException("host not allowed");
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setRequestMethod("POST");
+                    c.setConnectTimeout(30000);
+                    c.setReadTimeout(300000);
+                    c.setDoOutput(true);
+                    JSONObject h = new JSONObject(headersJson);
+                    Iterator<String> it = h.keys();
+                    while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); }
+                    try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+                    status = c.getResponseCode();
+                    InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    text = in == null ? "" : new String(readAll(in), StandardCharsets.UTF_8);
+                } catch (Exception e) {
+                    status = 0;
+                    text = String.valueOf(e.getMessage());
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                final String js = "window.__httpDone&&window.__httpDone(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(text) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
         }
     }
 
@@ -170,13 +206,17 @@ public class MainActivity extends Activity {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
     }
 
-    InputStream inject(InputStream in) throws IOException {
+    static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         byte[] buf = new byte[65536];
         int r;
         while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
         in.close();
-        String html = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+        return bo.toByteArray();
+    }
+
+    InputStream inject(InputStream in) throws IOException {
+        String html = new String(readAll(in), StandardCharsets.UTF_8);
         int at = html.indexOf("<head>");
         html = at >= 0 ? html.substring(0, at + 6) + SHIM + html.substring(at + 6) : SHIM + html;
         return new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));

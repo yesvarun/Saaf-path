@@ -231,12 +231,15 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 <section class="sheet" id="shApp" aria-label="Settings"><div class="grab"></div><h2><span>Transcription settings</span></h2>
   <label class="fld"><span>Gemini API key(s)</span><textarea id="cKeys" placeholder="One key per line. Several keys rotate when one is rate-limited." autocomplete="off" spellcheck="false"></textarea>
     <small>Get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a>. Keys stay on this device and go only to Google.</small></label>
+  <label class="fld"><span>Z.ai key — free GLM model (optional)</span><input id="cZkey" placeholder="Paste your Z.ai API key" autocomplete="off" spellcheck="false">
+    <small>Free forever, no card: sign up at <a href="https://z.ai/manage-apikey/apikey-list" target="_blank" rel="noopener" style="color:var(--accent)">z.ai → API keys</a>. When Gemini is busy or out of free quota, the rest of the PDF is finished with GLM-4.6V-Flash at no cost (one page at a time, slower). Works in the Android app.</small></label>
   <label class="fld"><span>Model</span><select id="cModel">
     <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite — least busy, highest free limit (recommended)</option>
     <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite — older lite, also rarely busy</option>
     <option value="gemini-4-hydrogen">Gemini 4 Hydrogen — newest free model, can be busy</option>
     <option value="gemini-3.8-flash">Gemini 3.8 Flash — accurate, low free limit, often busy</option>
     <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+    <option value="glm-4.6v-flash">GLM-4.6V-Flash (Z.ai) — completely free, no daily limit, slower</option>
     <option value="gemini-4-argon">Gemini 4 Argon — most accurate, paid keys only</option>
     <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (preview, paid only)</option>
     <option value="custom">Custom model id…</option></select></label>
@@ -267,7 +270,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 const PDFJS = window.PDFJS_BASE || 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/';
 const API = window.GEMINI_BASE || 'https://generativelanguage.googleapis.com/v1beta/models/';
 // list prices per 1M tokens (input, output) — conservative (after intro discounts end)
-const PRICE = {'gemini-3.5-flash-lite':[0.3,2.5],'gemini-3.1-flash-lite':[0.25,1.5],'gemini-4-hydrogen':[1.5,7.5],'gemini-3.8-flash':[1.5,7.5],'gemini-4-argon':[4,20],'gemini-3.1-pro-preview':[2,12],'gemini-3.6-flash':[1.5,7.5]};
+const PRICE = {'glm-4.6v-flash':[0,0],'gemini-3.5-flash-lite':[0.3,2.5],'gemini-3.1-flash-lite':[0.25,1.5],'gemini-4-hydrogen':[1.5,7.5],'gemini-3.8-flash':[1.5,7.5],'gemini-4-argon':[4,20],'gemini-3.1-pro-preview':[2,12],'gemini-3.6-flash':[1.5,7.5]};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str = v => typeof v === 'string' ? v.trim() : '';
@@ -279,7 +282,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------------- settings ---------------- */
 const DEF = {fs:19,font:'literata',lh:1.62,mw:36,pad:20,align:'left',para:'space',weight:'400',theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'paper',bg:'#ffffff',ink:'#151515',dim:0,quotes:false,dropcap:true,hyph:true,rate:1,filter:'all'};
-const CDEF = {keys:'',model:'gemini-3.5-flash-lite',mv:2,custom:'',par:3,vl:'Hindi'};
+const CDEF = {keys:'',zkey:'',model:'gemini-3.5-flash-lite',mv:2,custom:'',par:3,vl:'Hindi'};
 const ld = (k, d) => { try { return {...d, ...JSON.parse(localStorage.getItem(k) || '{}')}; } catch { return {...d}; } };
 let S = ld('samp.read', DEF), C = ld('samp.conf', CDEF);
 if ((C.mv || 0) < 2) { if (C.model !== 'custom') C.model = CDEF.model; C.mv = 2; try { localStorage.setItem('samp.conf', JSON.stringify(C)); } catch {} } // move old installs off the busy 3.8 Flash default
@@ -438,13 +441,14 @@ const shortMsg = m => String(m || '').replace(/\s+/g, ' ').replace(/ For more in
 const gErr = (msg, code, fatal = true) => Object.assign(new Error(msg), {fatal, code});
 // One Gemini request with retries. opt: {signal, onWait(text), timeout, tries}
 async function gemini(parts, maxOut, level = 'low', mdl = model(), opt = {}){
+  if (/^glm-/i.test(mdl)) return glm(parts, maxOut, mdl, opt);
   const ks = keys(); if (!ks.length) throw gErr('Add your Gemini API key in settings (gear icon)', 'nokey');
   const {signal, onWait = () => {}, timeout = 150000, tries = 8} = opt;
   let last, busy = 0, think = /^gemini-[34]/.test(mdl) && !/lite/.test(mdl);
   for (let at = 0; at < tries; at++) {
     if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
     const live = ks.filter(k => !dead.has(k + '|' + mdl));
-    if (!live.length) throw gErr(`Your key${ks.length > 1 ? 's have' : ' has'} no quota left for ${mdl}. ${last ? 'Google says: ' + last.message : ''}`, 'quota');
+    if (!live.length) throw Object.assign(gErr(`Your key${ks.length > 1 ? 's have' : ' has'} no quota left for ${mdl}. ${last ? 'Google says: ' + last.message : ''}`, 'quota'), {usedModel:mdl});
     let key = null; for (let j = 0; j < live.length; j++) { const k = live[(kIdx + j) % live.length]; if ((cool.get(k) || 0) <= Date.now()) { key = k; kIdx = (kIdx + j + 1) % live.length; break; } }
     if (!key) { const w = Math.max(1000, Math.min(...live.map(k => cool.get(k) || 0)) - Date.now()); onWait(`Gemini says: "${last?.message || 'rate limit reached'}" — waiting ${Math.ceil(w / 1000)} s and trying again…`); await sleep(w, signal); at--; continue; }
     const ac = new AbortController(); const onAbort = () => ac.abort(); signal?.addEventListener('abort', onAbort, {once:true});
@@ -488,10 +492,69 @@ async function gemini(parts, maxOut, level = 'low', mdl = model(), opt = {}){
   }
   throw last || new Error('Gemini failed');
 }
+
+/* ---------------- Z.ai GLM (free) ---------------- */
+const ZAPI = 'https://api.z.ai/api/paas/v4/chat/completions';
+const NATIVE = typeof window.SampAndroid?.http === 'function'; // Android app: requests go out natively (no browser CORS limits)
+const httpWait = new Map();
+window.__httpDone = (id, status, text) => { const f = httpWait.get(id); if (f) { httpWait.delete(id); f({status, text}); } };
+function post(url, headers, body, signal, timeout){
+  return new Promise((res, rej) => {
+    let done = false; const fin = (fn, v) => { if (done) return; done = true; clearTimeout(to); fn(v); };
+    const to = setTimeout(() => fin(rej, Object.assign(new Error('timeout'), {timeout:true})), timeout);
+    signal?.addEventListener('abort', () => fin(rej, new DOMException('Stopped', 'AbortError')), {once:true});
+    if (NATIVE) { const id = Math.random().toString(36).slice(2); httpWait.set(id, v => fin(res, v)); window.SampAndroid.http(id, url, JSON.stringify(headers), body); return; }
+    fetch(url, {method:'POST', headers, body, signal}).then(async r => fin(res, {status:r.status, text:await r.text()})).catch(e => fin(rej, e));
+  });
+}
+let zHeld = false; // the free GLM tier allows one request at a time
+async function glm(parts, maxOut, mdl, opt = {}){
+  const key = str(C.zkey); if (!key) throw gErr(`Add your free Z.ai key in settings to use ${mdl}`, 'nokey');
+  const {signal, onWait = () => {}, timeout = 240000, tries = 10} = opt;
+  const content = parts.map(p => p.inline_data ? {type:'image_url', image_url:{url:`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`}} : {type:'text', text:p.text});
+  let last, noThink = true;
+  for (let at = 0; at < tries; at++) {
+    while (zHeld) await sleep(400, signal);
+    zHeld = true; const t0 = Date.now(); let r;
+    logReq(`→ ${mdl} sending…`);
+    try {
+      r = await post(ZAPI, {'authorization':'Bearer ' + key, 'content-type':'application/json'},
+        JSON.stringify({model:mdl, messages:[{role:'user', content}], max_tokens:Math.min(maxOut, 24000), temperature:0.1, ...(noThink ? {thinking:{type:'disabled'}} : {})}), signal, timeout);
+    } catch (e) {
+      if (isAbort(e) || signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+      last = new Error(e.timeout ? `${mdl} did not answer within ${timeout / 1000} s` : NATIVE ? "Can't reach Z.ai — check your internet connection" : "Can't reach Z.ai from the browser — use the Sampadkiya Android app for GLM");
+      logReq(`✗ ${mdl} ${last.message}`);
+      if (!NATIVE && !e.timeout && at >= 1) throw gErr(last.message, 'model');
+      onWait(last.message + ', trying again…'); await sleep(3000 * (at + 1), signal); continue;
+    } finally { zHeld = false; }
+    if (!r.status) { last = new Error("Can't reach Z.ai — " + shortMsg(r.text)); logReq(`✗ ${mdl} ${last.message}`); onWait(last.message + ', trying again…'); await sleep(3000 * (at + 1), signal); continue; }
+    let j = {}; try { j = JSON.parse(r.text || '{}'); } catch {}
+    const code = String(j.error?.code ?? ''), msg = shortMsg(j.error?.message || j.msg || ('HTTP ' + r.status));
+    const ok = r.status >= 200 && r.status < 300;
+    logReq(`${ok ? '✓' : '✗'} ${mdl} HTTP ${r.status} in ${((Date.now() - t0) / 1000).toFixed(1)} s${ok ? '' : ' — ' + code + ' ' + msg}`);
+    if (!ok) {
+      if (/1113|balance|insufficient|arrears/i.test(code + ' ' + msg)) throw Object.assign(gErr(`Z.ai says: ${msg}`, 'quota'), {usedModel:mdl});
+      if (r.status === 429 || r.status >= 500 || /^130[0-9]$/.test(code)) { last = new Error('Z.ai: ' + msg); onWait(`Z.ai is busy — waiting and trying again…`); await sleep(Math.min(60000, 5000 * (at + 1)), signal); continue; }
+      if (noThink && r.status === 400 && /think/i.test(msg)) { noThink = false; at--; continue; }
+      if (r.status === 401 || /^100[0-4]$/.test(code) || /api key|token/i.test(msg)) throw gErr('Your Z.ai key is not valid. ' + msg, 'badkey');
+      if (r.status === 404 || (r.status === 400 && /model/i.test(msg))) throw gErr(`Model ${mdl} is not available: ${msg}`, 'model');
+      throw gErr(`Z.ai error ${r.status}: ${msg}`, 'http', r.status === 403);
+    }
+    const ch = j.choices?.[0]; let txt = ch?.message?.content; if (Array.isArray(txt)) txt = txt.map(x => x.text || '').join('');
+    txt = String(txt || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<\|(?:begin|end)_of_box\|>/g, '');
+    if (!txt.trim() && ch?.finish_reason === 'sensitive') throw gErr('Z.ai refused this page (sensitive)', 'blocked', false);
+    const u = j.usage || {};
+    try { return {js:parseJSON(txt), tin:u.prompt_tokens || 0, tout:u.completion_tokens || 0}; }
+    catch (e) { last = e; if (ch?.finish_reason === 'length') maxOut = Math.min(maxOut * 2, 24000); }
+  }
+  throw last || new Error('Z.ai failed');
+}
 // Finds a model this key can actually use, starting with the chosen one.
-const CHAIN = ['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash'];
+const CHAIN = ['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash','glm-4.6v-flash'];
 async function pickModel(signal, onWait, skip = new Set()){
-  const want = model(); const list = [want, ...CHAIN.filter(m => m !== want)].filter(m => !skip.has(m)); let firstErr = null;
+  const want = model(), hasG = keys().length > 0, hasZ = !!str(C.zkey); let firstErr = null;
+  const list = [want, ...CHAIN.filter(m => m !== want)].filter(m => !skip.has(m) && (/^glm-/i.test(m) ? hasZ : hasG));
+  if (!list.length) throw gErr(hasG || hasZ ? 'No model is available right now — try again in a few minutes' : 'Add your Gemini key or a free Z.ai key in settings (gear icon)', 'nokey');
   for (const m of list) {
     onWait?.(`Checking ${m}…`);
     try { await gemini([{text:'Reply with exactly this JSON: {"ok":true}'}], 2048, 'low', m, {signal, onWait, timeout:30000, tries:2}); return m; }
@@ -600,14 +663,14 @@ async function runJob(ctl){
   for (let n = iss.from; n <= iss.to; n++) { const p = pages.get(n); if (!p) tasks.push({n, i:-1}); else p.arts.forEach((a, i) => { if (wanted(iss, a) && !done.has(ak(id, n, i))) tasks.push({n, i}); }); }
   if (!tasks.length) return;
   await wake();
-  setStatus(id, 'Checking your Gemini key and model…');
+  setStatus(id, 'Checking your key and model…');
   const onWait = t => !ctl.stop && setStatus(id, t);
   const busyM = new Set(); let switching = null;
   let mdl = await pickModel(sig, onWait); if (ctl.stop) return;
   if (mdl !== model()) toast(`${model()} isn't available right now, so ${mdl} is being used`, 6000);
   iss.model = mdl;
   const switchModel = from => { if (from !== mdl) return Promise.resolve(); busyM.add(from);
-    return switching ||= pickModel(sig, onWait, busyM).then(m => { mdl = m; iss.model = m; toast(`${from} is overloaded, switched to ${m}`, 6000); }).finally(() => { switching = null; }); };
+    return switching ||= pickModel(sig, onWait, busyM).then(m => { mdl = m; iss.model = m; toast(`${from} is busy or out of free quota — switched to ${m}`, 6000); }).finally(() => { switching = null; }); };
   setStatus(id, 'Opening the PDF…');
   const pdf = await openPdf(pb.blob); const getPg = pageGetter(pdf);
   const pick = () => { if (!tasks.length) return null; let b = 0; for (let k = 1; k < tasks.length; k++) if (tasks[k].n < tasks[b].n || (tasks[k].n === tasks[b].n && tasks[k].i < tasks[b].i)) b = k; return tasks.splice(b, 1)[0]; };
@@ -630,7 +693,7 @@ async function runJob(ctl){
         }
       } catch (e) {
         if (ctl.stop || isAbort(e)) break;
-        if (e.code === 'busy') { tasks.push(t); try { await switchModel(e.usedModel); } catch (e2) { if (isAbort(e2)) break; fatal = e2; } continue; }
+        if (e.code === 'busy' || (e.code === 'quota' && e.usedModel)) { tasks.push(t); try { await switchModel(e.usedModel); } catch (e2) { if (isAbort(e2)) break; fatal = e2; } continue; }
         if (e.fatal) { fatal = e; tasks.push(t); }
         else { console.warn(t, e); const msg = String(e.message || e);
           if (t.i < 0) { const rec = {k:pk(id, t.n), n:t.n, paper:'', date:'', arts:[], err:msg}; pages.set(t.n, rec); await DBX.put('pages', rec); }
@@ -647,9 +710,12 @@ async function runJob(ctl){
 }
 async function doLayout(getPg, id, n, mdl, signal, onWait){
   const pg = await getPg(n); const img = await b64(await scaledBlob(pg.blob, 1600, .85));
-  const r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:P_LAYOUT + `\n\n(This is page ${n} of the PDF.)`}], 8192, 'medium', mdl, {signal, onWait});
+  const xy = /^glm-/i.test(mdl); // GLM natively reads boxes as [xmin,ymin,xmax,ymax]
+  const pl = xy ? P_LAYOUT.replace('[ymin,xmin,ymax,xmax]', '[xmin,ymin,xmax,ymax]').replace('[[120,40,610,330]]', '[[40,120,330,610]]') : P_LAYOUT;
+  const r = await gemini([{inline_data:{mime_type:'image/jpeg', data:img}}, {text:pl + `\n\n(This is page ${n} of the PDF.)`}], 8192, 'medium', mdl, {signal, onWait});
   const js = r.js || {};
-  const arts = (Array.isArray(js.articles) ? js.articles : []).map(a => ({kind:normKind(a.kind), title:str(a.title), author:str(a.author), boxes:normBoxes(a.boxes ?? a.box_2d ?? a.box)})).filter(a => a.boxes.length);
+  const swap = bx => { if (!xy || !Array.isArray(bx)) return bx; const one = b => Array.isArray(b) && b.length === 4 ? [b[1], b[0], b[3], b[2]] : b; return bx.length === 4 && bx.every(v => typeof v === 'number') ? one(bx) : bx.map(one); };
+  const arts = (Array.isArray(js.articles) ? js.articles : []).map(a => ({kind:normKind(a.kind), title:str(a.title), author:str(a.author), boxes:normBoxes(swap(a.boxes ?? a.box_2d ?? a.box))})).filter(a => a.boxes.length);
   return {k:pk(id, n), n, paper:str(js.paper), date:str(js.date), pkind:str(js.page), arts, good:pg.text.good, tin:r.tin, tout:r.tout};
 }
 async function doArticle(getPg, id, pr, i, mdl, signal, onWait){
@@ -759,12 +825,13 @@ drop.addEventListener('drop', e => startImport(e.dataTransfer.files[0]));
 
 /* ---------------- settings sheet ---------------- */
 function openApp(){
-  $('#cKeys').value = C.keys; $('#cModel').value = C.model; $('#cCustom').value = C.custom; $('#cPar').value = C.par; $('#cParO').textContent = C.par; $('#cVl').value = C.vl; $('#cCustomW').hidden = C.model !== 'custom';
+  $('#cKeys').value = C.keys; $('#cZkey').value = C.zkey || ''; $('#cModel').value = C.model; $('#cCustom').value = C.custom; $('#cPar').value = C.par; $('#cParO').textContent = C.par; $('#cVl').value = C.vl; $('#cCustomW').hidden = C.model !== 'custom';
   sheet('#shApp'); $('#cStore').textContent = ''; $('#cTest').textContent = ''; $('#cLog').textContent = LOG.slice().reverse().join('\n') || '(no requests yet)';
   navigator.storage?.estimate?.().then(e => { $('#cStore').textContent = `Storage used on this device: ${(e.usage / 1048576).toFixed(0)} MB of ${(e.quota / 1073741824).toFixed(1)} GB available.`; }).catch(() => {});
 }
 $('#bApp').onclick = openApp;
 $('#cKeys').oninput = e => { C.keys = e.target.value; dead.clear(); save(); };
+$('#cZkey').oninput = e => { C.zkey = e.target.value.trim(); save(); };
 $('#cModel').onchange = e => { C.model = e.target.value; $('#cCustomW').hidden = C.model !== 'custom'; save(); };
 $('#cCustom').oninput = e => { C.custom = e.target.value; save(); };
 $('#cPar').oninput = e => { C.par = +e.target.value; $('#cParO').textContent = C.par; save(); };
@@ -775,7 +842,7 @@ $('#cTestB').addEventListener('click', async () => {
   const t0 = Date.now(); let note = `Asking ${model()}…`; const tick = setInterval(() => { out.textContent = `${note} ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
   out.textContent = note; logReq(`TEST: ${keys().length} key(s), model ${model()}`);
   try {
-    if (!keys().length) throw new Error('No key saved — paste your Gemini key in the box above.');
+    if (!keys().length && !str(C.zkey)) throw new Error('No key saved — paste your Gemini key or Z.ai key above.');
     const m = await pickModel(null, t => { note = t; });
     clearInterval(tick); out.textContent = `✓ Works — ${m} answered in ${((Date.now() - t0) / 1000).toFixed(1)} s${m !== model() ? `. ${model()} is not available on your key, so ${m} will be used.` : '.'}`;
   } catch (e) { clearInterval(tick); out.textContent = '✗ ' + (e.message || e); logReq('TEST FAILED: ' + (e.message || e)); }
