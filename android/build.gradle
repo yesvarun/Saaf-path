@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application' version '8.5.2'
+}
+
+def buildNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'com.sampadkiya.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.sampadkiya.app'
+        minSdk 26
+        targetSdk 34
+        versionCode buildNo
+        versionName "1.${buildNo}"
+    }
+
+    // Optional own signing key from GitHub secrets (see workflow). Without it the
+    // build uses the debug key, which the workflow keeps in its cache between builds.
+    def ks = System.getenv('SIGN_STORE')
+    if (ks) {
+        signingConfigs {
+            own {
+                storeFile file(ks)
+                storePassword System.getenv('SIGN_PASS')
+                keyAlias System.getenv('SIGN_ALIAS') ?: 'sampadkiya'
+                keyPassword System.getenv('SIGN_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.own : signingConfigs.debug
+        }
+    }
+
+    // Flat layout so the project is easy to manage from GitHub's web UI.
+    // assets/www is filled by the workflow with the web app from the repo root.
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
