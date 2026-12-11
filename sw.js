@@ -1,5 +1,5 @@
 // Sampadkiya service worker: offline shell, CDN cache, Android share-target.
-const V = 'samp-v1', CDN = 'samp-cdn', SHARE = 'samp-share';
+const V = 'samp-v2', CDN = 'samp-cdn', SHARE = 'samp-share';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => ![V, CDN, SHARE].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));

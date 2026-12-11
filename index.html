@@ -232,10 +232,13 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
   <label class="fld"><span>Gemini API key(s)</span><textarea id="cKeys" placeholder="One key per line. Several keys rotate when one is rate-limited." autocomplete="off" spellcheck="false"></textarea>
     <small>Get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a>. Keys stay on this device and go only to Google.</small></label>
   <label class="fld"><span>Model</span><select id="cModel">
-    <option value="gemini-3.8-flash">Gemini 3.8 Flash — accurate, good value (recommended)</option>
-    <option value="gemini-4-argon">Gemini 4 Argon — most accurate, paid keys only, ~3× cost</option>
-    <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (preview)</option>
+    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite — least busy, highest free limit (recommended)</option>
+    <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite — older lite, also rarely busy</option>
+    <option value="gemini-4-hydrogen">Gemini 4 Hydrogen — newest free model, can be busy</option>
+    <option value="gemini-3.8-flash">Gemini 3.8 Flash — accurate, low free limit, often busy</option>
     <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+    <option value="gemini-4-argon">Gemini 4 Argon — most accurate, paid keys only</option>
+    <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (preview, paid only)</option>
     <option value="custom">Custom model id…</option></select></label>
   <label class="fld" id="cCustomW"><span>Custom model id</span><input id="cCustom" placeholder="e.g. gemini-3.9-flash" autocomplete="off"></label>
   <div class="row"><label for="cPar">Parallel requests</label><input type="range" id="cPar" min="1" max="8" step="1"><output id="cParO"></output></div>
@@ -264,7 +267,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 const PDFJS = window.PDFJS_BASE || 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/';
 const API = window.GEMINI_BASE || 'https://generativelanguage.googleapis.com/v1beta/models/';
 // list prices per 1M tokens (input, output) — conservative (after intro discounts end)
-const PRICE = {'gemini-3.8-flash':[1.5,7.5],'gemini-4-argon':[4,20],'gemini-3.1-pro-preview':[2,12],'gemini-3.6-flash':[1.5,7.5]};
+const PRICE = {'gemini-3.5-flash-lite':[0.3,2.5],'gemini-3.1-flash-lite':[0.25,1.5],'gemini-4-hydrogen':[1.5,7.5],'gemini-3.8-flash':[1.5,7.5],'gemini-4-argon':[4,20],'gemini-3.1-pro-preview':[2,12],'gemini-3.6-flash':[1.5,7.5]};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str = v => typeof v === 'string' ? v.trim() : '';
@@ -276,9 +279,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------------- settings ---------------- */
 const DEF = {fs:19,font:'literata',lh:1.62,mw:36,pad:20,align:'left',para:'space',weight:'400',theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'paper',bg:'#ffffff',ink:'#151515',dim:0,quotes:false,dropcap:true,hyph:true,rate:1,filter:'all'};
-const CDEF = {keys:'',model:'gemini-3.8-flash',custom:'',par:3,vl:'Hindi'};
+const CDEF = {keys:'',model:'gemini-3.5-flash-lite',mv:2,custom:'',par:3,vl:'Hindi'};
 const ld = (k, d) => { try { return {...d, ...JSON.parse(localStorage.getItem(k) || '{}')}; } catch { return {...d}; } };
 let S = ld('samp.read', DEF), C = ld('samp.conf', CDEF);
+if ((C.mv || 0) < 2) { if (C.model !== 'custom') C.model = CDEF.model; C.mv = 2; try { localStorage.setItem('samp.conf', JSON.stringify(C)); } catch {} } // move old installs off the busy 3.8 Flash default
 if (!C.keys) { try { const pk = JSON.parse(localStorage.getItem('patrika.conf') || '{}').keys; if (pk) { C.keys = pk; localStorage.setItem('samp.conf', JSON.stringify(C)); } } catch {} } // reuse Patrika's Gemini keys (same site)
 const save = () => { try { localStorage.setItem('samp.read', JSON.stringify(S)); localStorage.setItem('samp.conf', JSON.stringify(C)); } catch {} };
 const THEMES = {white:['#ffffff','#141414'],paper:['#f6f3ec','#1f1d1a'],sepia:['#f2e6cc','#4a3826'],mint:['#e4f0e6','#1d2b22'],gray:['#e2e2df','#1b1b1b'],dusk:['#2a2c33','#dddad2'],dark:['#141414','#d8d4cc'],black:['#000000','#b9b9b9'],amber:['#0a0a0a','#d6a256']};
@@ -428,7 +432,7 @@ function logReq(t){ const d = new Date(); LOG.push(`${d.toTimeString().slice(0, 
 addEventListener('error', e => { logReq('APP ERROR: ' + (e.message || e)); toast('App error: ' + (e.message || e), 6000); });
 addEventListener('unhandledrejection', e => { const m = e.reason?.message || e.reason; if (isAbort(e.reason)) return; logReq('APP ERROR: ' + m); toast('App error: ' + m, 6000); });
 function keys(){ return C.keys.split(/[\s,;]+/).map(s => s.trim()).filter(s => s.length > 20); }
-function model(){ return C.model === 'custom' ? (C.custom.trim() || 'gemini-3.8-flash') : C.model; }
+function model(){ return C.model === 'custom' ? (C.custom.trim() || 'gemini-3.5-flash-lite') : C.model; }
 function parseJSON(t){ t = t.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, ''); try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); throw new Error('Gemini sent back unreadable output'); } }
 const shortMsg = m => String(m || '').replace(/\s+/g, ' ').replace(/ For more information.*$/i, '').slice(0, 220);
 const gErr = (msg, code, fatal = true) => Object.assign(new Error(msg), {fatal, code});
@@ -485,7 +489,7 @@ async function gemini(parts, maxOut, level = 'low', mdl = model(), opt = {}){
   throw last || new Error('Gemini failed');
 }
 // Finds a model this key can actually use, starting with the chosen one.
-const CHAIN = ['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
+const CHAIN = ['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash'];
 async function pickModel(signal, onWait, skip = new Set()){
   const want = model(); const list = [want, ...CHAIN.filter(m => m !== want)].filter(m => !skip.has(m)); let firstErr = null;
   for (const m of list) {
